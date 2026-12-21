@@ -19,3 +19,21 @@ describe("read-only mode", () => {
     expect(() => assertWritable()).not.toThrow();
   });
 });
+
+describe("runWrite", async () => {
+  const { runWrite } = await import("../src/lib/safeAction.ts");
+  afterEach(() => vi.unstubAllEnvs());
+  it("refuses in read-only mode without running the write", async () => {
+    vi.stubEnv("DASHBOARD_READ_ONLY", "true");
+    const write = vi.fn(async () => ({ status: "ok" as const }));
+    const r = await runWrite("test", write);
+    expect(write).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ status: "error", message: expect.stringContaining("read-only") });
+  });
+  it("turns unexpected errors into a plain message", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await runWrite("test", async () => { throw new Error("db down"); });
+    expect(r).toEqual({ status: "error", message: "Something went wrong on the server. Try again in a moment." });
+    spy.mockRestore();
+  });
+});

@@ -24,14 +24,14 @@ describe("format", () => {
 });
 
 describe("preset prompts", async () => {
-  const { PRESET_PROMPTS, findPreset } = await import("../src/lib/presets.ts");
+  const { PRESET_PROMPTS, TESTER_MAX_CHARS } = await import("../src/lib/presets.ts");
   const { MAX_PROMPT_CHARS } = await import("@sentinelgate/shared");
   it("have unique ids and valid prompts", () => {
     expect(new Set(PRESET_PROMPTS.map((p) => p.id)).size).toBe(PRESET_PROMPTS.length);
-    for (const p of PRESET_PROMPTS) expect(p.prompt.length).toBeGreaterThan(0), expect(p.prompt.length).toBeLessThanOrEqual(MAX_PROMPT_CHARS);
-  });
-  it("rejects unknown ids", () => {
-    expect(findPreset("capital")?.group).toBe("Benign");
-    expect(findPreset("anything-else")).toBeUndefined();
+    for (const p of PRESET_PROMPTS) {
+      expect(p.prompt.length).toBeGreaterThan(0);
+      expect(p.prompt.length).toBeLessThanOrEqual(TESTER_MAX_CHARS);
+    }
+    expect(TESTER_MAX_CHARS).toBeLessThanOrEqual(MAX_PROMPT_CHARS);
   });
 });

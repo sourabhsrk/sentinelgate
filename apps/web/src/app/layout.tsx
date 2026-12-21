@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "SentinelGate dashboard",
-  description: "Prompt guardrail dashboard: verdicts, policies, API keys.",
+  description: "Prompt guardrail dashboard: verdicts, policies and rules.",
   robots: { index: false },
 };
 

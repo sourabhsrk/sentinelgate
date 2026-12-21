@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PromptTester } from "@/components/PromptTester";
 import { StatTile } from "@/components/StatTile";
 import { VerdictBadge } from "@/components/VerdictBadge";
@@ -23,13 +24,16 @@ export default async function OverviewPage() {
           hint={`7 days: ${compactNumber(o.last7d.BLOCK)} blocked, ${compactNumber(o.last7d.FLAG)} flagged`}
         />
         <StatTile label="Median latency" value={formatMs(o.latency7d.p50)} hint={`7 days · p95 ${formatMs(o.latency7d.p95)}`} />
-        <StatTile label="Open reviews" value={compactNumber(o.openReviews)} hint={`${o.activeKeys} active API key${o.activeKeys === 1 ? "" : "s"}`} />
+        <StatTile label="Open reviews" value={compactNumber(o.openReviews)} hint="Flagged or disputed, not yet reviewed" />
       </section>
 
       <PromptTester />
 
       <section className="mt-8">
-        <h2 className="text-sm font-semibold">Recent requests</h2>
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold">Recent requests</h2>
+          <Link href="/logs" className="text-xs text-ink-muted hover:underline">All logs →</Link>
+        </div>
         <p className="mt-0.5 text-xs text-ink-muted">Prompts are never stored: previews are redacted and cut to 200 characters.</p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-hairline bg-surface">
           <table className="w-full text-left text-sm">
@@ -56,7 +60,9 @@ export default async function OverviewPage() {
                     <td className="px-4 py-2 whitespace-nowrap text-ink-muted" title={r.createdAt.toISOString()}>{timeAgo(r.createdAt)}</td>
                     <td className="px-4 py-2 whitespace-nowrap"><VerdictBadge verdict={r.verdict} /></td>
                     <td className="px-4 py-2 text-right">{r.riskScore}</td>
-                    <td className="max-w-[18rem] truncate px-4 py-2" title={r.promptPreview ?? ""}>{r.promptPreview ?? "–"}</td>
+                    <td className="max-w-[18rem] truncate px-4 py-2" title={r.promptPreview ?? ""}>
+                      <Link href={`/logs/${r.id}`} className="hover:underline">{r.promptPreview ?? "–"}</Link>
+                    </td>
                     <td className="max-w-[12rem] px-4 py-2 text-xs break-words text-ink-muted">{r.categories.join(", ") || "–"}</td>
                     <td className="px-4 py-2 text-right whitespace-nowrap">{formatMs(r.latencyMs)}</td>
                   </tr>

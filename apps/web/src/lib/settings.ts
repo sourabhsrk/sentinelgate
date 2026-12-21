@@ -4,9 +4,9 @@ import "server-only";
  * The dashboard has no sign-in by design (owner's choice, 2026-12-22): it is a single-workspace demo
  * that records no user data. It always works on one organization, and a public deploy is read-only.
  */
-export const WORKSPACE_ORG_ID = process.env.DASHBOARD_ORG_ID || "demo_org";
+export const WORKSPACE_ORG_ID = process.env.SENTINELGATE_ORG_ID || "demo_org";
 
-/** True on the public deploy: every write (keys, policies, rules) is refused on the server. */
+/** True on the public deploy: every write (policy settings, rules) is refused on the server. */
 export function isReadOnly(): boolean {
   return parseFlag(process.env.DASHBOARD_READ_ONLY);
 }

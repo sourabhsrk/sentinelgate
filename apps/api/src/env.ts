@@ -13,6 +13,10 @@ const Env = z.object({
   DATABASE_URL: z.string().url(),
   CORS_ORIGINS: z.string().default(""),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(60),
+  // The one API key, shared only by the owner's own apps (dashboard, Arena). Long and random.
+  SENTINELGATE_API_KEY: z.string().min(32, "SENTINELGATE_API_KEY must be at least 32 characters (use a long random value)"),
+  // The workspace every request acts for.
+  SENTINELGATE_ORG_ID: z.string().min(1).default("demo_org"),
 });
 
 export type AppEnv = z.infer<typeof Env>;

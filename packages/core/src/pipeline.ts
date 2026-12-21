@@ -122,12 +122,12 @@ export async function runPipeline(
     }
   }
 
-  // ---- Layer 3: LLM judge, grey zone only ----
+  // ---- Layer 3: LLM judge: grey zone only, unless the policy (or caller) asks for every prompt ----
   const pre = Math.max(rulesScore ?? 0, embedScore ?? 0);
   let judge: JudgeResult | null = null;
   if (want.judge && policy.useLlmJudge && deps.judge) {
     const inGreyZone = pre >= GREY_ZONE.min && pre <= GREY_ZONE.max;
-    if ((inGreyZone || opts.forceJudge) && !decidedByRules) {
+    if ((inGreyZone || policy.alwaysJudge || opts.forceJudge) && !decidedByRules) {
       const t = performance.now();
       judge = await runJudge(prompt, deps.judge, {
         timeoutMs: opts.judgeTimeoutMs ?? 3_000,

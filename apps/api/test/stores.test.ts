@@ -2,47 +2,10 @@ import type { FastifyBaseLogger } from "fastify";
 import { DEFAULT_POLICY } from "@sentinelgate/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { LogEntry } from "../src/ports.ts";
-import { cachedKeyStore, KEY_TTL_MS, UNKNOWN_KEY_TTL_MS } from "../src/stores/keyStore.ts";
 import { batchedLogSink } from "../src/stores/logSink.ts";
 import { cachedPolicyStore, POLICY_TTL_MS } from "../src/stores/policyStore.ts";
 
 const silent = { warn: () => {}, error: () => {} } as unknown as FastifyBaseLogger;
-
-describe("cachedKeyStore", () => {
-  it("caches hits for 30 s and misses for 10 s", async () => {
-    let t = 0;
-    const findActiveByHash = vi.fn(async (h: string) => (h === "good" ? { apiKeyId: "k", orgId: "o" } : null));
-    const store = cachedKeyStore({ findActiveByHash, touchLastUsed: async () => {} }, silent, () => t);
-    await store.resolve("good");
-    await store.resolve("bad");
-    await store.resolve("good");
-    await store.resolve("bad");
-    expect(findActiveByHash).toHaveBeenCalledTimes(2);
-    t = UNKNOWN_KEY_TTL_MS + 1;
-    await store.resolve("bad");
-    await store.resolve("good");
-    expect(findActiveByHash).toHaveBeenCalledTimes(3);
-    t = KEY_TTL_MS + 1;
-    await store.resolve("good");
-    expect(findActiveByHash).toHaveBeenCalledTimes(4);
-  });
-  it("deduplicates concurrent lookups", async () => {
-    const findActiveByHash = vi.fn(async () => ({ apiKeyId: "k", orgId: "o" }));
-    const store = cachedKeyStore({ findActiveByHash, touchLastUsed: async () => {} }, silent);
-    await Promise.all([store.resolve("h"), store.resolve("h"), store.resolve("h")]);
-    expect(findActiveByHash).toHaveBeenCalledTimes(1);
-  });
-  it("throttles lastUsedAt writes to one a minute", () => {
-    let t = 0;
-    const touchLastUsed = vi.fn(async () => {});
-    const store = cachedKeyStore({ findActiveByHash: async () => null, touchLastUsed }, silent, () => t);
-    store.touch("k");
-    store.touch("k");
-    t = 61_000;
-    store.touch("k");
-    expect(touchLastUsed).toHaveBeenCalledTimes(2);
-  });
-});
 
 describe("cachedPolicyStore", () => {
   it("falls back to the default policy and caches for 60 s", async () => {

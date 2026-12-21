@@ -1,6 +1,4 @@
 export { prisma, getPrisma } from "./client.ts";
-export * from "./apiKeys.ts";
-export * from "./repositories/apiKeys.ts";
 export * from "./repositories/attacks.ts";
 export * from "./repositories/dashboard.ts";
 export * from "./repositories/policies.ts";

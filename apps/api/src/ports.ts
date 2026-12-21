@@ -1,5 +1,5 @@
 import type { PipelineDeps, SimilarityCutoffs } from "@sentinelgate/core";
-import type { ApiKeyAuth, RequestLogInsert } from "@sentinelgate/db";
+import type { RequestLogInsert } from "@sentinelgate/db";
 import type { PolicyConfig } from "@sentinelgate/shared";
 
 /**
@@ -8,14 +8,13 @@ import type { PolicyConfig } from "@sentinelgate/shared";
  * stores wrap them with caching; the composition root (main.ts) wires them together.
  */
 
-export type AuthContext = ApiKeyAuth;
+/** Who a request acts for. One key, one workspace (personal project, no multi-tenant keys). */
+export interface AuthContext {
+  orgId: string;
+}
 export type LogEntry = RequestLogInsert;
 
 // ---- Repositories (raw data access) ----
-export interface ApiKeyRepository {
-  findActiveByHash(hashedKey: string): Promise<AuthContext | null>;
-  touchLastUsed(apiKeyId: string, at: Date): Promise<void>;
-}
 export interface PolicyRepository {
   findActive(orgId: string): Promise<PolicyConfig | null>;
 }
@@ -24,12 +23,6 @@ export interface RequestLogRepository {
 }
 
 // ---- Stores (cached / batched views used on the hot path) ----
-export interface KeyStore {
-  /** Active key by hash; null = unknown or revoked. */
-  resolve(hashedKey: string): Promise<AuthContext | null>;
-  /** Record usage (throttled, fire-and-forget). */
-  touch(apiKeyId: string): void;
-}
 export interface PolicyStore {
   getActive(orgId: string): Promise<PolicyConfig>;
 }
@@ -40,7 +33,8 @@ export interface LogSink {
 
 /** Everything buildApp needs. */
 export interface AppDeps {
-  keys: KeyStore;
+  /** The single API key (SENTINELGATE_API_KEY) and the workspace it acts for. */
+  auth: { apiKey: string; orgId: string };
   policies: PolicyStore;
   logs: LogSink;
   pipeline: PipelineDeps;

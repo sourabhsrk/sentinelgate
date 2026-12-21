@@ -50,7 +50,7 @@ export async function buildApp(deps: AppDeps, opts: AppOptions = {}) {
     await app.register(swagger, {
       openapi: {
         info: { title: "SentinelGate API", description: "Checks prompts before they reach an LLM.", version: "0.1.0" },
-        components: { securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "sg_live_… API key" } } },
+        components: { securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "The API key from SENTINELGATE_API_KEY" } } },
       },
       transform: jsonSchemaTransform,
     });
@@ -60,8 +60,9 @@ export async function buildApp(deps: AppDeps, opts: AppOptions = {}) {
   }
 
   const authenticate = apiKeyAuth({
-    keys: deps.keys,
-    keyLimiter: new SlidingWindowLimiter(opts.rateLimitPerMinute ?? 60),
+    apiKey: deps.auth.apiKey,
+    orgId: deps.auth.orgId,
+    limiter: new SlidingWindowLimiter(opts.rateLimitPerMinute ?? 60),
     authFailLimiter: new SlidingWindowLimiter(opts.authFailuresPerMinute ?? 20),
   });
   const service = createCheckService(deps);

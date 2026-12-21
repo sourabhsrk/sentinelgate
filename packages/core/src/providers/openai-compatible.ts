@@ -1,4 +1,4 @@
-import type { ChatModel, Embedder } from "../types.ts";
+import type { ChatModel, Embedder, TextModel } from "../types.ts";
 
 /**
  * Adapters for any OpenAI-compatible HTTP API (OpenAI, Azure OpenAI, Gemini's OpenAI endpoint,
@@ -62,6 +62,28 @@ export function createChatModel(cfg: OpenAICompatibleConfig & { model: string })
         signal,
       );
       return data.choices[0]?.message.content ?? "";
+    },
+  };
+}
+
+export function createTextModel(cfg: OpenAICompatibleConfig & { model: string }): TextModel {
+  return {
+    model: cfg.model,
+    async complete({ system, user, maxTokens, signal }) {
+      const data = await post<{ choices: { message: { content: string | null } }[] }>(
+        cfg,
+        "/chat/completions",
+        {
+          model: cfg.model,
+          max_tokens: maxTokens,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+        },
+        signal,
+      );
+      return data.choices[0]?.message.content?.trim() ?? "";
     },
   };
 }

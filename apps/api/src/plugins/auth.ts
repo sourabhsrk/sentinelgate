@@ -1,7 +1,7 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest, onRequestAsyncHookHandler } from "fastify";
-import { hashApiKey, looksLikeApiKey } from "@sentinelgate/db";
 import { RateLimitedError, UnauthorizedError } from "../errors.ts";
-import type { AuthContext, KeyStore } from "../ports.ts";
+import type { AuthContext } from "../ports.ts";
 import type { RateLimitResult, SlidingWindowLimiter } from "../services/rateLimiter.ts";
 
 declare module "fastify" {
@@ -20,29 +20,35 @@ export function bearerToken(req: FastifyRequest): string {
   return header.startsWith("Bearer ") ? header.slice(7).trim() : "";
 }
 
+const digest = (s: string) => createHash("sha256").update(s).digest();
+
+/** Constant-time comparison (hashing first makes the lengths equal, so length doesn't leak either). */
+export function keyMatches(given: string, expected: string): boolean {
+  return given.length > 0 && timingSafeEqual(digest(given), digest(expected));
+}
+
 /**
- * onRequest hook: runs before the body is read or validated, so bad keys are
- * rejected cheaply and always get 401 (never a 400 that hints the route works).
+ * onRequest hook: one API key for the whole API (SENTINELGATE_API_KEY), held only by the owner's own apps.
+ * Runs before the body is read or validated, so a bad key always gets 401 (never a 400 that hints the route works).
  */
 export function apiKeyAuth(opts: {
-  keys: KeyStore;
-  keyLimiter: SlidingWindowLimiter;
+  apiKey: string;
+  orgId: string;
+  limiter: SlidingWindowLimiter;
   authFailLimiter: SlidingWindowLimiter;
 }): onRequestAsyncHookHandler {
+  const ctx: AuthContext = { orgId: opts.orgId };
   return async function authenticate(req, reply) {
-    const token = bearerToken(req);
-    const ctx = looksLikeApiKey(token) ? await opts.keys.resolve(hashApiKey(token)) : null;
-    if (!ctx) {
-      // Slow down key guessing per client IP.
+    if (!keyMatches(bearerToken(req), opts.apiKey)) {
+      // Slow down key guessing per client IP (in memory only, never stored).
       const r = opts.authFailLimiter.hit(`ip:${req.ip}`);
       if (!r.allowed) throw new RateLimitedError("Too many failed authentication attempts", r.retryAfterSec);
       throw new UnauthorizedError();
     }
-    const r = opts.keyLimiter.hit(`key:${ctx.apiKeyId}`);
+    const r = opts.limiter.hit("api");
     setRateHeaders(reply, r);
     if (!r.allowed) throw new RateLimitedError(`Rate limit of ${r.limit} requests per minute exceeded`, r.retryAfterSec);
     req.auth = ctx;
-    opts.keys.touch(ctx.apiKeyId);
   };
 }
 

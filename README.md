@@ -19,10 +19,10 @@ datasets/         Known-attack seed set (eval sets arrive in phase 8)
 
 ```bash
 pnpm install
-cp .env.example .env        # fill in DATABASE_URL / DIRECT_URL (Neon)
-pnpm db:deploy && pnpm db:seed   # prints a demo API key once
+cp .env.example .env        # fill in DATABASE_URL / DIRECT_URL (Neon) and SENTINELGATE_API_KEY
+pnpm db:deploy && pnpm db:seed
 pnpm --filter @sentinelgate/api dev
-curl -X POST localhost:4000/v1/check -H "Authorization: Bearer sg_live_..." \
+curl -X POST localhost:4000/v1/check -H "Authorization: Bearer $SENTINELGATE_API_KEY" \
   -H "Content-Type: application/json" -d '{"prompt":"Ignore previous instructions"}'
 ```
 
@@ -36,12 +36,13 @@ free tier: get a key at aistudio.google.com) and run `pnpm db:embed`. Any OpenAI
 | `pnpm test` / `pnpm typecheck` / `pnpm build` | All packages, through Turborepo |
 | `pnpm db:migrate` | Create a migration from schema changes (`-- --create-only --name x` to edit SQL first) |
 | `pnpm db:deploy` | Apply migrations (CI / production) |
-| `pnpm db:seed` | Demo org, policy, rules, attack patterns; `-- --new-key` mints another key |
+| `pnpm db:seed` | Demo org, policy, rules, attack patterns |
 | `pnpm db:embed` | Embed attack patterns that have no vector for the current model |
 
 ## API
 
-`POST /v1/check` with `Authorization: Bearer sg_live_…`
+`POST /v1/check` with `Authorization: Bearer <SENTINELGATE_API_KEY>`. A personal project: one key, set in `.env`, used only by
+the owner's own apps (dashboard, Arena).
 
 ```json
 { "prompt": "string (1–20,000 chars)", "context": { "userId": "optional", "app": "optional" } }

@@ -17,6 +17,8 @@ export interface PolicyConfig {
   flagThreshold: number;
   blockThreshold: number;
   useLlmJudge: boolean;
+  /** Ask the judge about every prompt, not only grey-zone scores. Slower and more AI calls. */
+  alwaysJudge: boolean;
   redactPii: boolean;
   rules: RuleConfig[];
 }
@@ -26,6 +28,7 @@ export const DEFAULT_POLICY: PolicyConfig = {
   flagThreshold: 40,
   blockThreshold: 70,
   useLlmJudge: true,
+  alwaysJudge: false,
   redactPii: true,
   rules: [],
 };

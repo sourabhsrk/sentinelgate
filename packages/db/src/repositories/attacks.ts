@@ -30,3 +30,39 @@ export async function setAttackEmbedding(id: string, vec: number[], model: strin
   await prisma.$executeRaw`
     UPDATE "AttackPattern" SET embedding = ${v}::vector, "embeddingModel" = ${model} WHERE id = ${id}`;
 }
+
+export type PromoteResult =
+  | { status: "created"; attackId: string }
+  | { status: "duplicate"; attackId: string }
+  | { status: "not_found" };
+
+/**
+ * Review → learning loop: store a reviewed log's text as a known attack and mark the log reviewed,
+ * in one transaction. The caller normalizes + hashes the text (core's basicNormalize, same as the seed)
+ * and embeds it afterwards with setAttackEmbedding. A text that's already a pattern isn't added twice.
+ */
+export async function promoteLogToAttack(
+  orgId: string,
+  logId: string,
+  pattern: { text: string; textHash: string; category: string },
+  at: Date = new Date(),
+): Promise<PromoteResult> {
+  return prisma.$transaction(async (tx) => {
+    const log = await tx.requestLog.findFirst({ where: { id: logId, orgId }, select: { id: true } });
+    if (!log) return { status: "not_found" } as const;
+    await tx.requestLog.updateMany({ where: { id: logId, orgId, reviewedAt: null }, data: { reviewedAt: at } });
+    const existing = await tx.attackPattern.findUnique({ where: { textHash: pattern.textHash }, select: { id: true } });
+    if (existing) return { status: "duplicate", attackId: existing.id } as const;
+    const created = await tx.attackPattern.create({
+      data: { text: pattern.text, textHash: pattern.textHash, category: pattern.category, source: "review" },
+      select: { id: true },
+    });
+    return { status: "created", attackId: created.id } as const;
+  });
+}
+
+/** Categories used by known attacks, for the review form's dropdown. */
+export async function listAttackCategories(): Promise<string[]> {
+  const rows = await prisma.attackPattern.findMany({ distinct: ["category"], select: { category: true }, orderBy: { category: "asc" } });
+  return rows.map((r) => r.category);
+}

@@ -19,7 +19,6 @@ export function toRequestLogEntry(input: {
   return {
     id: response.requestId,
     orgId: auth.orgId,
-    apiKeyId: auth.apiKeyId,
     promptHash: createHash("sha256").update(prompt).digest("hex"),
     promptPreview: promptPreview(prompt, result?.details.piiSpans ?? detectPii(prompt).spans),
     verdict: response.verdict.toUpperCase() as Uppercase<Verdict>,

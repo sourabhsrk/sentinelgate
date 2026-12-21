@@ -1,17 +1,9 @@
 /** Composition root: the only file that wires real infrastructure (Prisma, AI providers) together. */
 import { aiProvidersFromEnv } from "@sentinelgate/core";
-import {
-  findActiveApiKeyByHash,
-  findActivePolicyConfig,
-  findNearestAttacks,
-  insertRequestLogs,
-  prisma,
-  touchApiKeyLastUsed,
-} from "@sentinelgate/db";
+import { findActivePolicyConfig, findNearestAttacks, insertRequestLogs, prisma } from "@sentinelgate/db";
 import { pino } from "pino";
 import { buildApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
-import { cachedKeyStore } from "./stores/keyStore.ts";
 import { batchedLogSink } from "./stores/logSink.ts";
 import { cachedPolicyStore } from "./stores/policyStore.ts";
 
@@ -25,7 +17,7 @@ const logs = batchedLogSink({ insertMany: insertRequestLogs }, logger);
 
 const app = await buildApp(
   {
-    keys: cachedKeyStore({ findActiveByHash: findActiveApiKeyByHash, touchLastUsed: touchApiKeyLastUsed }, logger),
+    auth: { apiKey: env.SENTINELGATE_API_KEY, orgId: env.SENTINELGATE_ORG_ID },
     policies: cachedPolicyStore({ findActive: findActivePolicyConfig }),
     logs,
     pipeline: {

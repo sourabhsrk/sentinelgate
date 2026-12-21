@@ -1,11 +1,10 @@
-import Link from "next/link";
+import { NavLink } from "./NavLink";
 
 const NAV: { href: string; label: string; stage?: number }[] = [
   { href: "/", label: "Overview" },
-  { href: "/keys", label: "API keys", stage: 2 },
-  { href: "/policy", label: "Policy & rules", stage: 2 },
-  { href: "/logs", label: "Request logs", stage: 3 },
-  { href: "/review", label: "Review queue", stage: 3 },
+  { href: "/policy", label: "Policy & rules" },
+  { href: "/logs", label: "Request logs" },
+  { href: "/review", label: "Review queue" },
   { href: "/tester", label: "Live tester", stage: 4 },
 ];
 
@@ -24,9 +23,9 @@ export function Sidebar({ orgName, readOnly }: { orgName: string; readOnly: bool
               <span className="text-[10px] uppercase tracking-wide">soon</span>
             </span>
           ) : (
-            <Link key={item.href} href={item.href} className="rounded-md px-2 py-1.5 font-medium hover:bg-bg">
+            <NavLink key={item.href} href={item.href}>
               {item.label}
-            </Link>
+            </NavLink>
           ),
         )}
       </nav>

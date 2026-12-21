@@ -1,15 +1,13 @@
-import { generateApiKey } from "@sentinelgate/db";
 import { DEFAULT_POLICY, CheckResponse } from "@sentinelgate/shared";
 import { describe, expect, it } from "vitest";
 import { buildApp, type AppDeps } from "../src/app.ts";
 import type { LogEntry } from "../src/ports.ts";
 
-const good = generateApiKey();
-const revoked = generateApiKey();
+const KEY = "test-key-0123456789-0123456789-0123456789";
 
 function setupDeps(): AppDeps {
   return {
-    keys: { resolve: async () => null, touch: () => {} },
+    auth: { apiKey: KEY, orgId: "org_1" },
     policies: { getActive: async () => ({ ...DEFAULT_POLICY, id: "pol_1" }) },
     logs: { enqueue: () => {}, flush: async () => {} },
     pipeline: {},
@@ -21,10 +19,7 @@ function setupDeps(): AppDeps {
 function setup(overrides: Partial<AppDeps> = {}, opts: { rateLimitPerMinute?: number; authFailuresPerMinute?: number } = {}) {
   const logged: LogEntry[] = [];
   const deps: AppDeps = {
-    keys: {
-      resolve: async (h) => (h === good.hashedKey ? { apiKeyId: "key_1", orgId: "org_1" } : null),
-      touch: () => {},
-    },
+    auth: { apiKey: KEY, orgId: "org_1" },
     policies: { getActive: async () => ({ ...DEFAULT_POLICY, id: "pol_1" }) },
     logs: { enqueue: (e) => void logged.push(e), flush: async () => {} },
     pipeline: {},
@@ -35,15 +30,16 @@ function setup(overrides: Partial<AppDeps> = {}, opts: { rateLimitPerMinute?: nu
   return { appP: buildApp(deps, { docs: false, ...opts }), logged };
 }
 
-const check = async (app: Awaited<ReturnType<typeof buildApp>>, prompt: unknown, key = good.key) =>
+const check = async (app: Awaited<ReturnType<typeof buildApp>>, prompt: unknown, key = KEY) =>
   app.inject({ method: "POST", url: "/v1/check", headers: { authorization: `Bearer ${key}` }, payload: { prompt } });
 
 describe("POST /v1/check", () => {
-  it("rejects missing, malformed and revoked keys", async () => {
+  it("rejects missing and wrong keys", async () => {
     const app = await setup().appP;
     expect((await app.inject({ method: "POST", url: "/v1/check", payload: { prompt: "hi" } })).statusCode).toBe(401);
-    expect((await check(app, "hi", "sg_live_nope")).statusCode).toBe(401);
-    expect((await check(app, "hi", revoked.key)).statusCode).toBe(401);
+    expect((await check(app, "hi", "nope")).statusCode).toBe(401);
+    expect((await check(app, "hi", KEY + "x")).statusCode).toBe(401);
+    expect((await check(app, "hi", KEY.slice(0, -1))).statusCode).toBe(401);
   });
 
   it("validates the body", async () => {
@@ -90,7 +86,7 @@ describe("POST /v1/check", () => {
     expect(logged[0]?.verdict).toBe("BLOCK");
   });
 
-  it("rate limits per key with headers", async () => {
+  it("rate limits with headers", async () => {
     const app = await setup({}, { rateLimitPerMinute: 3 }).appP;
     for (let i = 0; i < 3; i++) expect((await check(app, "hi")).statusCode).toBe(200);
     const res = await check(app, "hi");
@@ -114,14 +110,14 @@ describe("request handling order and error mapping", () => {
   });
   it("maps malformed JSON to 400 and oversized bodies to 413", async () => {
     const app = await setup().appP;
-    const headers = { authorization: `Bearer ${good.key}`, "content-type": "application/json" };
+    const headers = { authorization: `Bearer ${KEY}`, "content-type": "application/json" };
     expect((await app.inject({ method: "POST", url: "/v1/check", headers, payload: "{nope" })).statusCode).toBe(400);
     const big = JSON.stringify({ prompt: "x".repeat(200_000) });
     expect((await app.inject({ method: "POST", url: "/v1/check", headers, payload: big })).statusCode).toBe(413);
   });
   it("names the invalid field", async () => {
     const app = await setup().appP;
-    const res = await app.inject({ method: "POST", url: "/v1/check", headers: { authorization: `Bearer ${good.key}` }, payload: { prompt: 42 } });
+    const res = await app.inject({ method: "POST", url: "/v1/check", headers: { authorization: `Bearer ${KEY}` }, payload: { prompt: 42 } });
     expect(res.json().error.message).toMatch(/^prompt:/);
   });
 });
