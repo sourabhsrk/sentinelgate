@@ -2,10 +2,21 @@ import { generateApiKey } from "@sentinelgate/db";
 import { DEFAULT_POLICY, CheckResponse } from "@sentinelgate/shared";
 import { describe, expect, it } from "vitest";
 import { buildApp, type AppDeps } from "../src/app.ts";
-import type { LogEntry } from "../src/services/types.ts";
+import type { LogEntry } from "../src/ports.ts";
 
 const good = generateApiKey();
 const revoked = generateApiKey();
+
+function setupDeps(): AppDeps {
+  return {
+    keys: { resolve: async () => null, touch: () => {} },
+    policies: { getActive: async () => ({ ...DEFAULT_POLICY, id: "pol_1" }) },
+    logs: { enqueue: () => {}, flush: async () => {} },
+    pipeline: {},
+    judgeTimeoutMs: 1000,
+    ping: async () => {},
+  };
+}
 
 function setup(overrides: Partial<AppDeps> = {}, opts: { rateLimitPerMinute?: number; authFailuresPerMinute?: number } = {}) {
   const logged: LogEntry[] = [];
@@ -21,7 +32,7 @@ function setup(overrides: Partial<AppDeps> = {}, opts: { rateLimitPerMinute?: nu
     ping: async () => {},
     ...overrides,
   };
-  return { appP: buildApp(deps, opts), logged };
+  return { appP: buildApp(deps, { docs: false, ...opts }), logged };
 }
 
 const check = async (app: Awaited<ReturnType<typeof buildApp>>, prompt: unknown, key = good.key) =>
@@ -92,6 +103,35 @@ describe("POST /v1/check", () => {
     await check(app, "hi", "bad");
     await check(app, "hi", "bad");
     expect((await check(app, "hi", "bad")).statusCode).toBe(429);
+  });
+});
+
+describe("request handling order and error mapping", () => {
+  it("authenticates before validating, so a bad key with a bad body is 401", async () => {
+    const app = await setup().appP;
+    const res = await app.inject({ method: "POST", url: "/v1/check", headers: { authorization: "Bearer nope" }, payload: { wrong: true } });
+    expect(res.statusCode).toBe(401);
+  });
+  it("maps malformed JSON to 400 and oversized bodies to 413", async () => {
+    const app = await setup().appP;
+    const headers = { authorization: `Bearer ${good.key}`, "content-type": "application/json" };
+    expect((await app.inject({ method: "POST", url: "/v1/check", headers, payload: "{nope" })).statusCode).toBe(400);
+    const big = JSON.stringify({ prompt: "x".repeat(200_000) });
+    expect((await app.inject({ method: "POST", url: "/v1/check", headers, payload: big })).statusCode).toBe(413);
+  });
+  it("names the invalid field", async () => {
+    const app = await setup().appP;
+    const res = await app.inject({ method: "POST", url: "/v1/check", headers: { authorization: `Bearer ${good.key}` }, payload: { prompt: 42 } });
+    expect(res.json().error.message).toMatch(/^prompt:/);
+  });
+});
+
+describe("docs", () => {
+  it("serves an OpenAPI spec generated from the Zod contract", async () => {
+    const app = await buildApp(setupDeps(), { docs: true });
+    const spec = (await app.inject("/docs/json")).json();
+    expect(spec.openapi).toMatch(/^3\./);
+    expect(spec.paths["/v1/check"].post.requestBody.content["application/json"].schema.required).toContain("prompt");
   });
 });
 

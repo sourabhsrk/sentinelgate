@@ -1,4 +1,4 @@
-import { prisma } from "./client.ts";
+import { prisma } from "../client.ts";
 
 export interface NearestAttack {
   id: string;

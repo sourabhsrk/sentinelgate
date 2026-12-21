@@ -1,6 +1,6 @@
 import type { PolicyConfig, Verdict } from "@sentinelgate/shared";
 import { runEmbedding, type SimilarityCutoffs } from "./layers/embedding.ts";
-import { runJudge, type JudgeResult } from "./layers/judge.ts";
+import { runJudge, shortError, type JudgeResult } from "./layers/judge.ts";
 import { normalize } from "./normalize.ts";
 import { redact, runRules, type Span } from "./rules/index.ts";
 import type { AttackIndex, ChatModel, Embedder } from "./types.ts";
@@ -48,6 +48,8 @@ export interface PipelineResult {
     embeddingCached: boolean;
     judgeLabel: string | null;
     judgeFailure: JudgeResult["failure"];
+    /** Why a layer degraded (for logs and alerting). Never contains prompt text. */
+    errors: { embedding?: string; judge?: string };
     piiSpans: Span[];
   };
 }
@@ -73,6 +75,7 @@ export async function runPipeline(
   const categories = new Set<string>();
   const timings = { rules: 0, embedding: 0, judge: 0, total: 0 };
   const status: PipelineResult["details"]["layers"] = { rules: "disabled", embedding: "disabled", judge: "disabled" };
+  const errors: PipelineResult["details"]["errors"] = {};
 
   // ---- Layer 1: rules (sync, ~1 ms) ----
   const norm = normalize(prompt);
@@ -108,8 +111,9 @@ export async function runPipeline(
         embeddingCached = e.cached;
         e.categories.forEach((c) => categories.add(c));
         status.embedding = "ran";
-      } catch {
+      } catch (err) {
         // Fail closed: an unavailable layer lands in the grey zone instead of reading as "safe".
+        errors.embedding = shortError(err);
         embedScore = policy.flagThreshold;
         categories.add("embedding_unavailable");
         status.embedding = "error";
@@ -131,6 +135,7 @@ export async function runPipeline(
       });
       timings.judge = ms(t);
       judge.categories.forEach((c) => categories.add(c));
+      if (judge.errorMessage) errors.judge = judge.errorMessage;
       status.judge = judge.failure && judge.failure !== "tampering" ? "error" : "ran";
     } else status.judge = "skipped";
   }
@@ -159,6 +164,7 @@ export async function runPipeline(
       embeddingCached,
       judgeLabel: judge?.label ?? null,
       judgeFailure: judge?.failure ?? null,
+      errors,
       piiSpans,
     },
   };

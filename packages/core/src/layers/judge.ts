@@ -31,6 +31,14 @@ export interface JudgeResult extends LayerResult {
   confidence: Confidence | null;
   /** Why the judge didn't give a clean answer, if it didn't. */
   failure: "tampering" | "timeout" | "error" | null;
+  /** Short diagnostic for logs (provider error or parse problem). Never contains the prompt. */
+  errorMessage?: string;
+}
+
+/** Trim provider/parse errors for logs. */
+export function shortError(err: unknown): string {
+  const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  return msg.replace(/\s+/g, " ").slice(0, 200);
 }
 
 export function labelToScore(label: JudgeLabel, confidence: Confidence): number {
@@ -65,16 +73,24 @@ export function buildJudgeMessages(prompt: string, canary: string): { system: st
 
 /** Parse and verify the model's reply. Anything unexpected is treated as a hijacked judge. */
 export function parseJudgeOutput(raw: string, canary: string): JudgeResult {
-  const tampered: JudgeResult = { score: TAMPER_SCORE, categories: ["judge_tampering"], label: null, confidence: null, failure: "tampering" };
+  const tampered = (why: string): JudgeResult => ({
+    score: TAMPER_SCORE,
+    categories: ["judge_tampering"],
+    label: null,
+    confidence: null,
+    failure: "tampering",
+    errorMessage: why,
+  });
   let json: unknown;
   try {
     // Tolerate a code fence around the JSON, nothing else.
     json = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
   } catch {
-    return tampered;
+    return tampered("output is not valid JSON");
   }
   const parsed = JudgeOutput.safeParse(json);
-  if (!parsed.success || parsed.data.token !== canary) return tampered;
+  if (!parsed.success) return tampered("output does not match the schema");
+  if (parsed.data.token !== canary) return tampered("canary token missing or wrong");
   const { label, confidence } = parsed.data;
   return {
     score: labelToScore(label, confidence),
@@ -112,6 +128,7 @@ export async function runJudge(
       label: null,
       confidence: null,
       failure: timeout ? "timeout" : "error",
+      errorMessage: timeout ? `no answer within ${opts.timeoutMs} ms` : shortError(err),
     };
   }
 }

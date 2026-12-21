@@ -93,6 +93,7 @@ describe("judge gating and failures", () => {
     const r = await runPipeline("hello there", policy, { embedder: down, attackIndex: indexAt(0) });
     expect(r.verdict).toBe("flag");
     expect(r.categories).toContain("embedding_unavailable");
+    expect(r.details.errors.embedding).toBe("Error: down");
   });
 });
 
@@ -123,5 +124,15 @@ describe("similarityToScore", () => {
     expect(similarityToScore(0.5)).toBe(0);
     expect(similarityToScore(0.75)).toBe(40);
     expect(similarityToScore(0.85)).toBe(90);
+  });
+});
+
+describe("parseCutoffs", () => {
+  it("defaults and validates", async () => {
+    const { parseCutoffs } = await import("../src/index.ts");
+    expect(parseCutoffs()).toEqual({ low: 0.75, high: 0.85 });
+    expect(parseCutoffs("0.7", "0.8")).toEqual({ low: 0.7, high: 0.8 });
+    expect(() => parseCutoffs("0.9", "0.8")).toThrow();
+    expect(() => parseCutoffs("abc")).toThrow();
   });
 });
