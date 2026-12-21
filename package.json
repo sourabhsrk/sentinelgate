@@ -1,0 +1,28 @@
+{
+  "name": "sentinelgate",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "pnpm --filter @sentinelgate/db generate",
+    "db:migrate": "pnpm --filter @sentinelgate/db migrate:dev",
+    "db:deploy": "pnpm --filter @sentinelgate/db migrate:deploy",
+    "db:seed": "pnpm --filter @sentinelgate/db seed",
+    "db:embed": "pnpm --filter @sentinelgate/db embed",
+    "db:studio": "pnpm --filter @sentinelgate/db studio"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
