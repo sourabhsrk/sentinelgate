@@ -1,0 +1,14 @@
+# Files that never leave this computer when running `gcloud run deploy --source .`
+.gcloudignore
+.git
+.claude
+.env
+.env.*
+node_modules/
+dist/
+.next/
+.turbo/
+packages/db/src/generated/
+docs/
+*.log
+.DS_Store

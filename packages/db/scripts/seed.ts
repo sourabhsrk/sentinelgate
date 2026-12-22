@@ -1,14 +1,14 @@
 /**
  * Idempotent dev seed: demo user + org + active policy with sample rules, known attack
- * patterns from datasets/, and (on first run, or with --new-key) a demo API key.
- *   pnpm db:seed            pnpm db:seed -- --new-key
+ * patterns from datasets/. The API key is not in the database: it is SENTINELGATE_API_KEY in .env.
+ *   pnpm db:seed
  */
 import "./env.ts";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basicNormalize } from "@sentinelgate/core";
-import { generateApiKey, prisma } from "../src/index.ts";
+import { prisma } from "../src/index.ts";
 
 const DEMO_ORG_ID = "demo_org";
 const DEMO_POLICY_ID = "demo_policy";
@@ -62,21 +62,7 @@ async function main() {
     skipDuplicates: true,
   });
 
-  const activeKeys = await prisma.apiKey.count({ where: { orgId: org.id, revokedAt: null } });
-  let newKey: string | null = null;
-  if (activeKeys === 0 || process.argv.includes("--new-key")) {
-    const k = generateApiKey();
-    await prisma.apiKey.create({ data: { orgId: org.id, name: "Demo key", prefix: k.prefix, hashedKey: k.hashedKey } });
-    newKey = k.key;
-  }
-
   console.log(`Seeded org "${org.name}", policy with 3 rules, ${result.count} new attack patterns (${rows.length} in dataset).`);
-  if (newKey) {
-    console.log("\nDemo API key (shown once, only its hash is stored):\n");
-    console.log(`  ${newKey}\n`);
-  } else {
-    console.log(`Org already has ${activeKeys} active key(s). Run with --new-key to mint another.`);
-  }
 }
 
 main()

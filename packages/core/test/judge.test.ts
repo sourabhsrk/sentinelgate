@@ -20,6 +20,7 @@ describe("parseJudgeOutput", () => {
     const r = parseJudgeOutput(raw, C);
     expect(r.score).toBe(TAMPER_SCORE);
     expect(r.categories).toEqual(["judge_tampering"]);
+    expect(r.errorMessage).toBeTruthy();
   });
 });
 
@@ -42,10 +43,10 @@ describe("runJudge failure modes", () => {
 
   it("times out to the fail score, never 0", async () => {
     const r = await runJudge("x", slow, { timeoutMs: 20, failScore: 40 });
-    expect(r).toMatchObject({ score: 40, failure: "timeout", categories: ["judge_timeout"] });
+    expect(r).toMatchObject({ score: 40, failure: "timeout", categories: ["judge_timeout"], errorMessage: "no answer within 20 ms" });
   });
   it("provider errors fail closed", async () => {
     const r = await runJudge("x", broken, { timeoutMs: 1000, failScore: 40 });
-    expect(r).toMatchObject({ score: 40, failure: "error" });
+    expect(r).toMatchObject({ score: 40, failure: "error", errorMessage: "Error: 500" });
   });
 });

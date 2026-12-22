@@ -1,28 +1,32 @@
+/** Composition root: the only file that wires real infrastructure (Prisma, AI providers) together. */
 import { aiProvidersFromEnv } from "@sentinelgate/core";
-import { prisma } from "@sentinelgate/db";
+import { findActivePolicyConfig, findNearestAttacks, insertRequestLogs, prisma } from "@sentinelgate/db";
 import { pino } from "pino";
 import { buildApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
-import { batchedLogSink, prismaAttackIndex, prismaKeyStore, prismaPolicyStore } from "./services/prismaStores.ts";
+import { requestLogSink } from "./stores/logSink.ts";
+import { cachedPolicyStore } from "./stores/policyStore.ts";
 
 const env = loadEnv();
 const ai = aiProvidersFromEnv();
 
 // Never log credentials or prompt bodies (Fastify doesn't log bodies by default).
 const logger = pino({ level: env.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie"] });
-const logs = batchedLogSink(logger);
+
+const logs = requestLogSink({ insertMany: insertRequestLogs }, logger);
 
 const app = await buildApp(
   {
-    keys: prismaKeyStore(logger),
-    policies: prismaPolicyStore(),
+    auth: { apiKey: env.SENTINELGATE_API_KEY, orgId: env.SENTINELGATE_ORG_ID },
+    policies: cachedPolicyStore({ findActive: findActivePolicyConfig }),
     logs,
     pipeline: {
       embedder: ai.embedder,
-      attackIndex: ai.embedder ? prismaAttackIndex(ai.embedder.model) : null,
+      attackIndex: ai.embedder ? { nearest: (vec, k) => findNearestAttacks(vec, k, ai.embedder!.model) } : null,
       judge: ai.judge,
     },
     judgeTimeoutMs: ai.judgeTimeoutMs,
+    cutoffs: ai.cutoffs,
     ping: async () => {
       await prisma.$queryRaw`SELECT 1`;
     },
@@ -35,7 +39,7 @@ const app = await buildApp(
 );
 
 logger.info(
-  { embedding: !!ai.embedder, judge: !!ai.judge },
+  { embedding: ai.embedder?.model ?? false, judge: ai.judge?.model ?? false, cutoffs: ai.cutoffs },
   ai.embedder || ai.judge ? "AI layers enabled" : "AI_API_KEY not set: running with layer 1 (rules) only",
 );
 
@@ -45,7 +49,7 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   logger.info({ signal }, "shutting down");
   await app.close();
-  await logs.stop(); // flush queued request logs
+  await logs.flush(); // request logs still being written
   await prisma.$disconnect();
   process.exit(0);
 }

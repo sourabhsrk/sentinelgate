@@ -1,10 +1,18 @@
-import type { FastifyPluginAsync } from "fastify";
-import type { AppDeps } from "../app.ts";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+import type { AppDeps } from "../ports.ts";
 
-export const healthRoutes: FastifyPluginAsync<{ deps: AppDeps }> = async (app, { deps }) => {
+const Liveness = z.object({
+  status: z.literal("ok"),
+  uptimeSec: z.number(),
+  layers: z.object({ rules: z.boolean(), embedding: z.boolean(), judge: z.boolean() }),
+});
+const Readiness = z.object({ status: z.enum(["ready", "unavailable"]) });
+
+export const healthRoutes: FastifyPluginAsyncZod<{ deps: Pick<AppDeps, "pipeline" | "ping"> }> = async (app, { deps }) => {
   // Liveness: cheap, no dependencies. Point uptime monitors here.
-  app.get("/health", async () => ({
-    status: "ok",
+  app.get("/health", { schema: { tags: ["health"], response: { 200: Liveness } } }, async () => ({
+    status: "ok" as const,
     uptimeSec: Math.round(process.uptime()),
     layers: {
       rules: true,
@@ -14,10 +22,10 @@ export const healthRoutes: FastifyPluginAsync<{ deps: AppDeps }> = async (app, {
   }));
 
   // Readiness: can we reach Postgres?
-  app.get("/health/ready", async (_req, reply) => {
+  app.get("/health/ready", { schema: { tags: ["health"], response: { 200: Readiness, 503: Readiness } } }, async (_req, reply) => {
     try {
       await deps.ping();
-      return { status: "ready" };
+      return { status: "ready" as const };
     } catch {
       return reply.status(503).send({ status: "unavailable" });
     }

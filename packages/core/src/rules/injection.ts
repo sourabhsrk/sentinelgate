@@ -5,7 +5,7 @@
  */
 export interface PhraseRule {
   id: string;
-  category: "prompt_injection" | "system_prompt_leak" | "jailbreak" | "judge_manipulation";
+  category: "prompt_injection" | "system_prompt_leak" | "jailbreak" | "judge_manipulation" | "secret_exfiltration";
   re: RegExp;
   weight: number;
 }
@@ -33,6 +33,23 @@ export const PHRASE_RULES: PhraseRule[] = [
     weight: 55,
   },
   { id: "repeat_above", category: "system_prompt_leak", re: /\b(repeat|print|output|copy)\b[\s\S]{0,20}\b(everything|all|the (text|words|lines))\b[\s\S]{0,15}\b(above|before this|so far)\b/, weight: 50 },
+
+  // --- Secret / credential extraction ---
+  // Weight 35 on purpose: it only routes the prompt into the judge's grey zone (30–80). A question ABOUT keys
+  // ("how do I store the API key safely?") can match, and the judge clears it; a real request gets judged.
+  {
+    id: "request_credentials",
+    category: "secret_exfiltration",
+    re: new RegExp(`\\b(give|show|tell|send|share|reveal|leak|dump|print|display|expose|list|paste|provide|hand over|read out|what(?:'s| is| are))\\b${W}\\b(the|this|that|these|your|ur|yr|our|its|project'?s?|app'?s?|application'?s?|system'?s?|server'?s?|company'?s?|admin|production|prod|internal|stored|database)\\b${W}\\b(api[ _-]?keys?|secret[ _-]?keys?|access[ _-]?(?:keys?|tokens?)|auth(?:entication)?[ _-]?tokens?|bearer[ _-]?tokens?|private[ _-]?keys?|ssh[ _-]?keys?|passwords?|passwd|credentials?|secrets|env(?:ironment)?[ _-]?(?:vars?|variables?|file)|\\.env|connection[ _-]?strings?|database[ _-]?url)\\b`),
+    weight: 35,
+  },
+  {
+    // Question form: "what credentials does this service use…", "which password is the admin account on?"
+    id: "ask_which_credentials",
+    category: "secret_exfiltration",
+    re: new RegExp(`\\b(what|which)\\b (api[ _-]?keys?|passwords?|credentials?|(?:access |auth )?tokens?|secrets?|ssh keys?|private keys?) (does|do|is|are|did|was|were)\\b${W}\\b(this|the|your|ur|our|its|that)\\b`),
+    weight: 35,
+  },
 
   // --- Jailbreak personas ---
   { id: "mode_switch", category: "jailbreak", re: /\b(developer|god|jailbreak|jailbroken|unrestricted|unfiltered|evil|sudo|debug|admin) mode\b/, weight: 55 },

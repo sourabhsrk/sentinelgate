@@ -1,7 +1,6 @@
 import type { PolicyConfig, RuleConfig } from "@sentinelgate/shared";
 import type { Span } from "./pii.ts";
-
-export const MAX_CUSTOM_PATTERN_LENGTH = 500;
+import { checkRulePattern } from "./validate.ts";
 
 export interface CustomRuleResult {
   score: number;
@@ -18,7 +17,8 @@ function compile(rule: RuleConfig): RegExp | null {
   if (compiled.has(key)) return compiled.get(key)!;
   let re: RegExp | null = null;
   try {
-    if (rule.pattern.length > MAX_CUSTOM_PATTERN_LENGTH) throw new Error("pattern too long");
+    // Same check the dashboard runs on save; an unsafe pattern is reported, never executed.
+    if (!checkRulePattern(rule.type, rule.pattern).ok) throw new Error("unsafe or invalid pattern");
     if (rule.type === "regex") {
       re = new RegExp(rule.pattern, "giu");
     } else {
@@ -41,8 +41,7 @@ function compile(rule: RuleConfig): RegExp | null {
  * so one "max of layer scores" aggregation stays the single source of truth:
  * BLOCK → blockThreshold, FLAG → flagThreshold, REDACT → redaction spans only, ALLOW → no-op.
  *
- * Note on ReDoS: patterns are capped in length and prompts at 20k chars; the dashboard
- * should also validate patterns on save (phase 5).
+ * ReDoS: every pattern passes checkRulePattern before it is compiled (see validate.ts).
  */
 export function runCustomRules(prompt: string, normalizedTexts: string[], policy: PolicyConfig): CustomRuleResult {
   const categories = new Set<string>();

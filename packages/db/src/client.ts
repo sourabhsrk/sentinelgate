@@ -12,7 +12,8 @@ function createClient(): PrismaClient {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const adapter = new PrismaPg({ connectionString, max: Number(process.env.DB_POOL_MAX ?? 10) });
-  return new PrismaClient({ adapter });
+  // Prisma waits only 2 s for a connection by default; a cold Neon connection can take longer.
+  return new PrismaClient({ adapter, transactionOptions: { maxWait: 10_000, timeout: 10_000 } });
 }
 
 export function getPrisma(): PrismaClient {

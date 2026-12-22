@@ -17,6 +17,12 @@ export interface ChatModel {
   completeJson(args: { system: string; user: string; signal: AbortSignal }): Promise<string>;
 }
 
+/** Plain-text chat completion: the "protected app" behind the guardrail in demos. Not used by the pipeline. */
+export interface TextModel {
+  readonly model: string;
+  complete(args: { system: string; user: string; maxTokens: number; signal: AbortSignal }): Promise<string>;
+}
+
 export interface LayerResult {
   score: number;
   categories: string[];
