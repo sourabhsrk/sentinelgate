@@ -36,7 +36,7 @@ export function PromptBox({ text, onText, pending, submitLabel, onSubmit }: {
                   disabled={pending}
                   onClick={() => onText(p.prompt)}
                   className={`rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-60 ${
-                    active ? "border-accent bg-accent text-white" : "border-hairline hover:border-accent"
+                    active ? "border-accent bg-accent text-on-accent" : "border-hairline hover:border-accent"
                   }`}
                 >
                   {p.label}
@@ -82,7 +82,7 @@ export function PromptBox({ text, onText, pending, submitLabel, onSubmit }: {
         <button
           type="submit"
           disabled={!trimmed || tooLong || pending}
-          className="h-10 rounded-md bg-accent px-5 whitespace-nowrap text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-10 rounded-md bg-accent px-5 whitespace-nowrap text-sm font-medium text-on-accent disabled:cursor-not-allowed disabled:opacity-40"
         >
           {pending ? "Checking…" : submitLabel}
         </button>

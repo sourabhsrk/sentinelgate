@@ -45,7 +45,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
             {Object.entries(RANGES).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white">Apply</button>
+        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent">Apply</button>
         {filtered ? <Link href="/logs" className="py-2 text-sm text-ink-muted underline-offset-2 hover:underline">Reset</Link> : null}
       </form>
 

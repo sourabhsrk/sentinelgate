@@ -15,7 +15,7 @@ export function VerdictBadge({ verdict }: { verdict: Verdict }) {
       <span
         aria-hidden
         className="inline-flex size-4 items-center justify-center rounded-full text-[10px] leading-none font-bold"
-        style={{ background: s.color, color: verdict === "FLAG" ? "#0b0b0b" : "#ffffff" }}
+        style={{ background: s.color, color: "var(--on-accent)" }}
       >
         {s.icon}
       </span>

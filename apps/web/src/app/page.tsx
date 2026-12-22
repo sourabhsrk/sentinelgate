@@ -26,6 +26,7 @@ export default async function OverviewPage() {
         <StatTile
           label="Blocked or flagged"
           value={rate === null ? "–" : `${rate}%`}
+          tone={rate ? "critical" : "accent"}
           hint={`7 days: ${compactNumber(o.last7d.BLOCK)} blocked, ${compactNumber(o.last7d.FLAG)} flagged`}
         />
         <StatTile label="Median latency" value={formatMs(o.latency7d.p50)} hint={`7 days · p95 ${formatMs(o.latency7d.p95)}`} />
@@ -34,7 +35,7 @@ export default async function OverviewPage() {
           value={judged === null ? "–" : `${judged}%`}
           hint={`7 days: ${compactNumber(o.judge7d.used)} asked, ${compactNumber(o.judge7d.noAnswer)} got no answer`}
         />
-        <StatTile label="Open reviews" value={compactNumber(o.openReviews)} hint="Flagged or disputed, not yet reviewed" />
+        <StatTile label="Open reviews" value={compactNumber(o.openReviews)} tone={o.openReviews ? "warning" : "accent"} hint="Flagged or disputed, not yet reviewed" />
       </section>
 
       <PromptTester />
