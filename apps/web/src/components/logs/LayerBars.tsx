@@ -1,4 +1,4 @@
-import type { LayerDetails, LayerName } from "@/lib/logs";
+import { judgeSkipReason, type LayerDetails, type LayerName } from "@/lib/logs";
 import { formatMs } from "@/lib/format";
 
 const LABEL: Record<LayerName, { name: string; what: string }> = {
@@ -9,7 +9,8 @@ const LABEL: Record<LayerName, { name: string; what: string }> = {
 
 function statusText(d: LayerDetails, l: LayerName): string | null {
   const s = d.status[l];
-  if (s === "skipped") return l === "judge" ? "Skipped: the score was already clear (outside 30–80)" : "Skipped";
+  if (s === "skipped") return l === "judge" ? judgeSkipReason(d) : "Skipped: the rules alone already decided";
+  if (s === "disabled") return "Turned off (in the policy, or no AI key is set)";
   if (s === "error") return `Failed closed: ${d.errors[l as "embedding" | "judge"] ?? d.judgeFailure ?? "error"}`;
   if (s === "unknown") return "Not recorded";
   return null;
@@ -21,14 +22,14 @@ function statusText(d: LayerDetails, l: LayerName): string | null {
  */
 export function LayerBars({ details, finalScore, flagAt, blockAt }: { details: LayerDetails; finalScore: number; flagAt: number; blockAt: number }) {
   const layers: LayerName[] = ["rules", "embedding", "judge"];
-  const decider = layers.find((l) => details.scores[l] === finalScore && details.status[l] !== "skipped");
+  const decider = finalScore === 0 ? undefined : layers.find((l) => details.scores[l] === finalScore && details.status[l] !== "skipped");
   return (
     <div className="rounded-lg border border-hairline bg-surface p-4">
       <ul className="flex flex-col gap-4">
         {layers.map((l) => {
           const score = details.scores[l];
           const note = statusText(details, l);
-          const t = details.timingsMs[l];
+          const t = score === null ? undefined : details.timingsMs[l];
           return (
             <li key={l}>
               <div className="flex items-baseline justify-between gap-3 text-sm">

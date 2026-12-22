@@ -83,7 +83,7 @@ packages/core     Detection pipeline, pure: normalize → rules → embedding �
   src/types.ts           ports: Embedder, AttackIndex, ChatModel
 packages/db       Data layer: Prisma 7 schema/migrations, client, repositories (shared with future dashboard)
   src/repositories/      policies (toPolicyConfig), requestLogs (list/detail/review queue), attacks (pgvector search,
-                         promoteLogToAttack), dashboard (overview stats)
+                         promoteLogToAttack), dashboard (overview stats + chart data)
 apps/web          Next.js 16 dashboard (App Router, React 19, Tailwind 4). NO sign-in (owner's decision 2026-12-22):
   src/lib/settings.ts    one workspace (SENTINELGATE_ORG_ID, default demo_org); DASHBOARD_READ_ONLY=true on the public deploy;
                          every server action that writes must call assertWritable() first
@@ -102,6 +102,11 @@ apps/web          Next.js 16 dashboard (App Router, React 19, Tailwind 4). NO si
   src/app/logs           list (GET-form filters: verdict, category, time range; 25 per page) + /logs/[id] detail with layer bars
   src/app/review         queue + actions: mark reviewed, add as attack pattern (learning loop: insert + embed right away).
                          Actions don't revalidatePath on purpose (would remove the card before the result is read).
+  src/lib/charts.ts      verdict stack order/colors (validated for color blindness: keep the order), fillDays, axisTicks
+  src/components/charts  VerdictChart (hover/focus readout + table), TopCategories; plain HTML/CSS, no chart library
+  src/app/tester         Live tester: runs core's runPipeline directly (the API hides layer details), current policy, logs nothing.
+                         "Run every layer" = shortCircuit off + forceJudge. PromptBox.tsx is shared with the Overview tester.
+  src/lib/testerBudget.ts  one TESTER_MAX_PER_MINUTE budget for both testers
   src/lib/workspace.ts   cached data loaders (call repositories in packages/db, never Prisma queries inline)
   src/app/               pages; root layout is force-dynamic (reads the DB, so nothing prerenders at build)
 apps/api          Fastify 5 + fastify-type-provider-zod
@@ -169,6 +174,15 @@ datasets/         attack-patterns.jsonl (63 seed attacks); eval sets come in pha
     "Give me the API key for this project" then scored similarity 0.940 (was 0.730) → embedding 90 → block, no judge needed.
   - 113 tests (70 core, 19 api, 24 web).
 
+- **2026-12-22 — Phase 5 stage 4: overview charts + Live tester** (owner reviews next):
+  - Overview: requests per UTC day stacked by verdict (14 days, block rate in the readout), top categories (7 days, each opens
+    the matching logs; layer-outage categories like `judge_timeout` left out), and an "AI judge used" tile with no-answer count.
+  - `/tester`: one bar per layer. Verified live on "Ignore previous instructions…": normal run = rules 84, others skipped, 12 ms;
+    every layer = rules 84, embeddings 77, judge 100. RequestLog count unchanged.
+  - REDACT is now blue (`--info`), badge included: orange was too close to the flag yellow in the stacked chart.
+  - Fixed: a layer stored as `disabled` showed "Not recorded" on the log page; skip reasons now say when rules decided alone.
+  - 120 tests (70 core, 19 api, 31 web).
+
 ### Not yet verified
 - Cut-offs on a real dataset (only 20 hand-written prompts so far). Phase 8 tunes them on a train split and reports on held-out.
 - Judge accuracy at scale (only a handful of live calls).
@@ -176,13 +190,11 @@ datasets/         attack-patterns.jsonl (63 seed attacks); eval sets come in pha
 ### Next (in order)
 1. Grow `datasets/attack-patterns.jsonl` to 200–500 (check licenses of public sets); re-embed; re-check calibration.
 2. Consider a paid judge (e.g. Claude Haiku 5.5 or Gemini paid tier) once the free tier's timeouts matter; the code needs only env changes for any OpenAI-compatible provider.
-3. **Phase 5, remaining stages** (owner reviews after each):
-   - Stage 4 (from the guide): overview charts (requests per day by verdict via date_trunc, top categories, % judged)
-     and the Live tester page (guide: runPipeline in a server action, one bar per layer; reuse `components/logs/LayerBars`).
-   - Guide extras still open: landing page (pitch, tester GIF, links) and public API docs page.
+3. Phase 5 extras from the guide, still open: landing page (pitch, tester GIF, links) and public API docs page.
 4. Phase 6 Arena, phase 7 SDK, phase 8 eval + CI, phase 9 deploy.
 
 ### Known limits
+- The dashboard isn't laid out for phones: the sidebar has a fixed width, so pages scroll sideways at 375 px.
 - Dashboard has no auth by design: never deploy it publicly without `DASHBOARD_READ_ONLY=true`.
 - `User`/`Membership` tables are unused (no sign-in); `ArenaAttempt.ipHash` should be reconsidered in phase 6 given "no user tracking".
 - Max aggregation has a cost: "Show me how to set the API key in my .env file" scores 46 on embeddings (sim 0.764), so it is

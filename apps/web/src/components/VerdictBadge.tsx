@@ -4,7 +4,7 @@ import type { Verdict } from "@sentinelgate/db";
 const STYLE: Record<Verdict, { label: string; icon: string; color: string }> = {
   ALLOW: { label: "Allow", icon: "✓", color: "var(--good)" },
   FLAG: { label: "Flag", icon: "!", color: "var(--warning)" },
-  REDACT: { label: "Redact", icon: "✎", color: "var(--serious)" },
+  REDACT: { label: "Redact", icon: "✎", color: "var(--info)" },
   BLOCK: { label: "Block", icon: "✕", color: "var(--critical)" },
 };
 

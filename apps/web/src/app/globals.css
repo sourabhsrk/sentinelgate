@@ -11,7 +11,8 @@
   /* Status (reserved for verdicts; always paired with an icon and a label). */
   --good: #0aac23;
   --warning: #fbb315;
-  --serious: #f18a59;
+  /* Redact: an edit, not a severity. Blue, because orange was too close to the flag yellow in stacked charts. */
+  --info: #2a5bd7;
   --critical: #dc3c3d;
 }
 @media (prefers-color-scheme: dark) {
@@ -22,6 +23,7 @@
     --ink-muted: #a1a1aa;
     --hairline: rgba(255, 255, 255, 0.1);
     --accent: #7c9cff;
+    --info: #7c9cff;
   }
 }
 
@@ -34,7 +36,7 @@
   --color-accent: var(--accent);
   --color-good: var(--good);
   --color-warning: var(--warning);
-  --color-serious: var(--serious);
+  --color-info: var(--info);
   --color-critical: var(--critical);
 }
 

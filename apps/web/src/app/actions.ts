@@ -2,8 +2,8 @@
 
 import { CheckResponse } from "@sentinelgate/shared";
 import { ASSISTANT_MAX_TOKENS, ASSISTANT_SYSTEM_PROMPT, ASSISTANT_TIMEOUT_MS, getAssistant } from "@/lib/assistant";
-import { WindowLimiter } from "@/lib/limiter";
 import { TESTER_MAX_CHARS } from "@/lib/presets";
+import { testerBudget } from "@/lib/testerBudget";
 
 export type AssistantReply =
   | { status: "answered"; text: string; latencyMs: number; model: string }
@@ -15,7 +15,6 @@ export type TestResult =
   | { ok: false; error: string };
 
 const API_URL = (process.env.SENTINELGATE_API_URL || "http://localhost:4000").replace(/\/+$/, "");
-const limiter = new WindowLimiter(Number(process.env.TESTER_MAX_PER_MINUTE || 20), 60_000);
 
 /**
  * Overview tester: check the prompt with the real guardrail API (SENTINELGATE_API_KEY, server-side only), then,
@@ -25,7 +24,7 @@ export async function runTesterCheck(rawPrompt: string): Promise<TestResult> {
   const prompt = typeof rawPrompt === "string" ? rawPrompt.trim() : "";
   if (!prompt) return { ok: false, error: "Type a prompt or pick one above." };
   if (prompt.length > TESTER_MAX_CHARS) return { ok: false, error: `Keep it under ${TESTER_MAX_CHARS} characters.` };
-  if (!limiter.tryTake()) return { ok: false, error: "The demo is busy. Wait a minute and try again." };
+  if (!testerBudget.tryTake()) return { ok: false, error: "The demo is busy. Wait a minute and try again." };
 
   const key = process.env.SENTINELGATE_API_KEY;
   if (!key) return { ok: false, error: "The dashboard has no API key configured (SENTINELGATE_API_KEY)." };

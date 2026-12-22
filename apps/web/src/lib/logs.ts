@@ -64,7 +64,7 @@ export function pageCount(total: number, pageSize = PAGE_SIZE): number {
 // ---------- Layer details stored in RequestLog.layerScores (written by the API's log mapper) ----------
 
 export type LayerName = "rules" | "embedding" | "judge";
-export type LayerStatus = "ran" | "skipped" | "error" | "unknown";
+export type LayerStatus = "ran" | "skipped" | "disabled" | "error" | "unknown";
 
 export interface LayerDetails {
   scores: Record<LayerName, number | null>;
@@ -93,7 +93,7 @@ export function parseLayerDetails(json: unknown): LayerDetails {
   for (const l of LAYERS) {
     scores[l] = num(o[l]);
     const s = str(layers[l]);
-    status[l] = s === "ran" || s === "skipped" || s === "error" ? s : scores[l] === null ? "unknown" : "ran";
+    status[l] = s === "ran" || s === "skipped" || s === "disabled" || s === "error" ? s : scores[l] === null ? "unknown" : "ran";
   }
   const timingsMs: LayerDetails["timingsMs"] = {};
   for (const k of [...LAYERS, "total"] as const) {
@@ -113,6 +113,13 @@ export function parseLayerDetails(json: unknown): LayerDetails {
       ...(str(errors.judge) ? { judge: str(errors.judge)! } : {}),
     },
   };
+}
+
+/** Why the judge wasn't asked. Rules decide alone when they reach the block level, which also skips the embedding layer. */
+export function judgeSkipReason(d: LayerDetails): string {
+  const before = Math.max(d.scores.rules ?? 0, d.scores.embedding ?? 0);
+  const rulesDecided = d.status.embedding === "skipped" || (before >= 30 && before <= 80);
+  return rulesDecided ? "Skipped: the rules alone already decided" : "Skipped: the score was already clear (outside 30–80)";
 }
 
 /** Why a log is in the review queue, in plain words. */

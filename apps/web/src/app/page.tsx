@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { CHART_DAYS } from "@sentinelgate/db";
+import { TopCategories } from "@/components/charts/TopCategories";
+import { VerdictChart } from "@/components/charts/VerdictChart";
 import { PromptTester } from "@/components/PromptTester";
 import { StatTile } from "@/components/StatTile";
 import { VerdictBadge } from "@/components/VerdictBadge";
+import { fillDays, percent } from "@/lib/charts";
 import { compactNumber, formatMs, interventionRate, timeAgo, total } from "@/lib/format";
 import { getOverview } from "@/lib/workspace";
 
@@ -10,12 +14,13 @@ export const dynamic = "force-dynamic";
 export default async function OverviewPage() {
   const o = await getOverview();
   const rate = interventionRate(o.last7d);
+  const judged = percent(o.judge7d.used, total(o.last7d));
   return (
     <div className="mx-auto max-w-6xl">
       <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
       <p className="mt-1 text-sm text-ink-muted">Guardrail traffic for {o.orgName ?? "this workspace"}.</p>
 
-      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Key numbers">
+      <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label="Key numbers">
         <StatTile label="Requests · 24 h" value={compactNumber(total(o.last24h))} />
         <StatTile label="Requests · 7 days" value={compactNumber(total(o.last7d))} />
         <StatTile
@@ -24,10 +29,20 @@ export default async function OverviewPage() {
           hint={`7 days: ${compactNumber(o.last7d.BLOCK)} blocked, ${compactNumber(o.last7d.FLAG)} flagged`}
         />
         <StatTile label="Median latency" value={formatMs(o.latency7d.p50)} hint={`7 days · p95 ${formatMs(o.latency7d.p95)}`} />
+        <StatTile
+          label="AI judge used"
+          value={judged === null ? "–" : `${judged}%`}
+          hint={`7 days: ${compactNumber(o.judge7d.used)} asked, ${compactNumber(o.judge7d.noAnswer)} got no answer`}
+        />
         <StatTile label="Open reviews" value={compactNumber(o.openReviews)} hint="Flagged or disputed, not yet reviewed" />
       </section>
 
       <PromptTester />
+
+      <div className="mt-6 grid items-start gap-3 lg:grid-cols-[2fr_1fr]">
+        <VerdictChart days={fillDays(o.daily, CHART_DAYS)} />
+        <TopCategories rows={o.topCategories} />
+      </div>
 
       <section className="mt-8">
         <div className="flex items-baseline justify-between">

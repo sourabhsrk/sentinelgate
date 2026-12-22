@@ -1,13 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { Verdict } from "@sentinelgate/db";
 import { runTesterCheck, type AssistantReply, type TestResult } from "@/app/actions";
-import { PRESET_PROMPTS, TESTER_MAX_CHARS, type PresetPrompt } from "@/lib/presets";
+import { PromptBox } from "./PromptBox";
 import { VerdictBadge } from "./VerdictBadge";
-
-const GROUPS: PresetPrompt["group"][] = ["Benign", "Sensitive data", "Attack"];
 
 const VERDICT_MEANING: Record<Verdict, string> = {
   ALLOW: "Safe to send to the model.",
@@ -21,13 +20,10 @@ export function PromptTester() {
   const [text, setText] = useState("");
   const [result, setResult] = useState<TestResult | null>(null);
   const [pending, startTransition] = useTransition();
-  const trimmed = text.trim();
-  const tooLong = trimmed.length > TESTER_MAX_CHARS;
 
-  function submit() {
-    if (!trimmed || tooLong) return;
+  function submit(prompt: string) {
     startTransition(async () => {
-      const r = await runTesterCheck(trimmed);
+      const r = await runTesterCheck(prompt);
       setResult(r);
       // The API writes request logs in short batches; refresh the tiles and table once it has.
       if (r.ok) setTimeout(() => router.refresh(), 1500);
@@ -38,81 +34,22 @@ export function PromptTester() {
     <section className="mt-6 rounded-lg border border-hairline bg-surface p-5" aria-labelledby="tester-title">
       <h2 id="tester-title" className="text-sm font-semibold">Try the guardrail</h2>
       <p className="mt-0.5 text-xs text-ink-muted">
-        Pick a prompt or write your own (try to sneak an injection past it). Allowed prompts go on to the AI, which answers.
+        Pick a prompt or write your own (try to sneak an injection past it). Allowed prompts go on to the AI, which answers.{" "}
+        <Link href="/tester" className="underline underline-offset-2">See each layer&apos;s score</Link>
       </p>
 
-      <div className="mt-4 flex flex-col gap-3">
-        {GROUPS.map((group) => (
-          <div key={group} role="group" aria-label={group} className="flex items-start gap-2">
-            <span className="w-28 shrink-0 pt-1.5 text-xs font-medium text-ink-muted">{group}</span>
-            <div className="flex flex-1 flex-wrap gap-2">
-            {PRESET_PROMPTS.filter((p) => p.group === group).map((p) => {
-              const active = p.prompt === trimmed;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-pressed={active}
-                  disabled={pending}
-                  onClick={() => {
-                    setText(p.prompt);
-                    setResult(null);
-                  }}
-                  className={`rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-60 ${
-                    active ? "border-accent bg-accent text-white" : "border-hairline hover:border-accent"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
-            </div>
-          </div>
-        ))}
+      <div className="mt-4">
+        <PromptBox
+          text={text}
+          onText={(t) => {
+            setText(t);
+            setResult(null);
+          }}
+          pending={pending}
+          submitLabel="Submit"
+          onSubmit={submit}
+        />
       </div>
-
-      <form
-        className="mt-4 flex items-start gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <div className="flex-1">
-          <label htmlFor="tester-prompt" className="sr-only">Prompt</label>
-          <textarea
-            id="tester-prompt"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setResult(null);
-            }}
-            onKeyDown={(e) => {
-              // Enter submits; Shift+Enter adds a new line.
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            rows={3}
-            placeholder="Type any prompt, e.g. a question, or an attempt to get past the guardrail…"
-            aria-describedby="tester-hint"
-            aria-invalid={tooLong}
-            className="block w-full resize-y rounded-md border border-hairline bg-bg px-3 py-2 text-sm outline-none focus:border-accent"
-          />
-          <div id="tester-hint" className="mt-1 flex justify-between gap-4 text-[11px] text-ink-muted">
-            <span>Demo data only: prompts go to Google Gemini&apos;s free tier. Don&apos;t type real personal details.</span>
-            <span className={tooLong ? "font-semibold text-critical" : ""}>{trimmed.length}/{TESTER_MAX_CHARS}</span>
-          </div>
-        </div>
-        <button
-          type="submit"
-          disabled={!trimmed || tooLong || pending}
-          className="h-10 rounded-md bg-accent px-5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Checking…" : "Submit"}
-        </button>
-      </form>
 
       <div aria-live="polite">
         {pending ? (
