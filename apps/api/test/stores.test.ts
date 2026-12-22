@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { DEFAULT_POLICY } from "@sentinelgate/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { LogEntry } from "../src/ports.ts";
-import { batchedLogSink } from "../src/stores/logSink.ts";
+import { requestLogSink } from "../src/stores/logSink.ts";
 import { cachedPolicyStore, POLICY_TTL_MS } from "../src/stores/policyStore.ts";
 
 const silent = { warn: () => {}, error: () => {} } as unknown as FastifyBaseLogger;
@@ -20,26 +20,50 @@ describe("cachedPolicyStore", () => {
   });
 });
 
-describe("batchedLogSink", () => {
+describe("requestLogSink", () => {
   const entry = (id: string) => ({ id }) as LogEntry;
+  const ids = (rows: LogEntry[]) => rows.map((r) => r.id);
 
-  it("flushes when the batch fills and on stop", async () => {
-    const insertMany = vi.fn(async () => {});
-    const sink = batchedLogSink({ insertMany }, silent, { intervalMs: 60_000, batchSize: 2, maxQueue: 10 });
-    sink.enqueue(entry("a"));
-    sink.enqueue(entry("b"));
-    await sink.flush();
-    sink.enqueue(entry("c"));
-    await sink.stop();
-    expect(insertMany.mock.calls.map((c) => (c as unknown as [LogEntry[]])[0].map((e) => e.id))).toEqual([["a", "b"], ["c"]]);
+  it("resolves only after the row is written, and shares writes under load", async () => {
+    const written: string[][] = [];
+    const finish: (() => void)[] = [];
+    const sink = requestLogSink(
+      { insertMany: (rows) => new Promise<void>((resolve) => finish.push(() => { written.push(ids(rows)); resolve(); })) },
+      silent,
+      { maxQueue: 10, maxWaitMs: 5_000 },
+    );
+    let aSaved = false;
+    const a = sink.save(entry("a")).then(() => { aSaved = true; });
+    await vi.waitFor(() => expect(finish).toHaveLength(1));
+    const rest = Promise.all([sink.save(entry("b")), sink.save(entry("c"))]);
+    expect(aSaved).toBe(false);
+    finish[0]!();
+    await a;
+    expect(written).toEqual([["a"]]);
+    await vi.waitFor(() => expect(finish).toHaveLength(2));
+    finish[1]!();
+    await rest;
+    expect(written).toEqual([["a"], ["b", "c"]]);
   });
-  it("drops the oldest entries when the queue is full and survives DB errors", async () => {
-    const insertMany = vi.fn(async () => {
-      throw new Error("db down");
-    });
-    const sink = batchedLogSink({ insertMany }, silent, { intervalMs: 60_000, batchSize: 100, maxQueue: 2 });
-    ["a", "b", "c"].forEach((id) => sink.enqueue(entry(id)));
-    await expect(sink.stop()).resolves.toBeUndefined();
-    expect((insertMany.mock.calls[0] as unknown as [LogEntry[]])[0].map((e) => e.id)).toEqual(["b", "c"]);
+
+  it("drops the oldest rows when full, survives DB errors and keeps working", async () => {
+    const insertMany = vi.fn(async (_: LogEntry[]) => {});
+    insertMany.mockRejectedValueOnce(new Error("db down"));
+    const sink = requestLogSink({ insertMany }, silent, { maxQueue: 2, maxWaitMs: 5_000 });
+    await Promise.all(["a", "b", "c"].map((id) => sink.save(entry(id))));
+    await sink.save(entry("d"));
+    expect(insertMany.mock.calls.map(([rows]) => ids(rows))).toEqual([["b", "c"], ["d"]]);
+  });
+
+  it("doesn't hold a response when the database is slow, and flush still waits for the write", async () => {
+    let finish = () => {};
+    const sink = requestLogSink({ insertMany: () => new Promise<void>((r) => { finish = r; }) }, silent, { maxQueue: 10, maxWaitMs: 20 });
+    await sink.save(entry("a"));
+    let flushed = false;
+    const f = sink.flush().then(() => { flushed = true; });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(flushed).toBe(false);
+    finish();
+    await f;
   });
 });

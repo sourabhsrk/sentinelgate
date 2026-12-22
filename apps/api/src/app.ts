@@ -31,7 +31,7 @@ export async function buildApp(deps: AppDeps, opts: AppOptions = {}) {
   const app = Fastify({
     ...(opts.logger ? { loggerInstance: opts.logger } : { logger: false }),
     bodyLimit: 128 * 1024, // 20k chars of 4-byte UTF-8 plus JSON overhead
-    trustProxy: true, // behind Render/Railway/Fly load balancers
+    trustProxy: (_address, hop) => hop < 1, // Cloud Run is one proxy; trusting more would let callers fake their IP
     genReqId: () => crypto.randomUUID(),
   }).withTypeProvider<ZodTypeProvider>();
 

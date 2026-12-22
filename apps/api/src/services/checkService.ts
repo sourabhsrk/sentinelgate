@@ -14,7 +14,7 @@ export function newRequestId(): string {
 }
 
 /**
- * Use case behind POST /v1/check: load policy → run pipeline → build response → queue log.
+ * Use case behind POST /v1/check: load policy → run pipeline → build response → save log.
  * Fails closed: if the prompt can't be examined, the verdict is "block".
  */
 export function createCheckService(deps: {
@@ -53,8 +53,8 @@ export function createCheckService(deps: {
           }
         : { requestId, verdict: "block", riskScore: 100, categories: ["guardrail_unavailable"], redactedPrompt: null, latencyMs };
 
-      // Enqueue is a sync push; the DB write happens in a background batch, off the request path.
-      deps.logs.enqueue(toRequestLogEntry({ auth, prompt, response, result, policyId }));
+      // Wait for the write: after the response, Cloud Run may freeze the CPU. latencyMs above doesn't include it.
+      await deps.logs.save(toRequestLogEntry({ auth, prompt, response, result, policyId }));
       return response;
     },
   };

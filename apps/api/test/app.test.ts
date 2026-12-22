@@ -9,7 +9,7 @@ function setupDeps(): AppDeps {
   return {
     auth: { apiKey: KEY, orgId: "org_1" },
     policies: { getActive: async () => ({ ...DEFAULT_POLICY, id: "pol_1" }) },
-    logs: { enqueue: () => {}, flush: async () => {} },
+    logs: { save: async () => {}, flush: async () => {} },
     pipeline: {},
     judgeTimeoutMs: 1000,
     ping: async () => {},
@@ -21,7 +21,7 @@ function setup(overrides: Partial<AppDeps> = {}, opts: { rateLimitPerMinute?: nu
   const deps: AppDeps = {
     auth: { apiKey: KEY, orgId: "org_1" },
     policies: { getActive: async () => ({ ...DEFAULT_POLICY, id: "pol_1" }) },
-    logs: { enqueue: (e) => void logged.push(e), flush: async () => {} },
+    logs: { save: async (e) => void logged.push(e), flush: async () => {} },
     pipeline: {},
     judgeTimeoutMs: 1000,
     ping: async () => {},
@@ -99,6 +99,17 @@ describe("POST /v1/check", () => {
     await check(app, "hi", "bad");
     await check(app, "hi", "bad");
     expect((await check(app, "hi", "bad")).statusCode).toBe(429);
+  });
+});
+
+describe("behind the Cloud Run proxy", () => {
+  it("can't be tricked with a fake X-Forwarded-For into resetting the auth failure limit", async () => {
+    const app = await setup({}, { authFailuresPerMinute: 2 }).appP;
+    const attempt = (fakeIp: string) =>
+      app.inject({ method: "POST", url: "/v1/check", headers: { authorization: "Bearer bad", "x-forwarded-for": `${fakeIp}, 203.0.113.7` }, payload: { prompt: "hi" } });
+    await attempt("1.1.1.1");
+    await attempt("2.2.2.2");
+    expect((await attempt("3.3.3.3")).statusCode).toBe(429);
   });
 });
 

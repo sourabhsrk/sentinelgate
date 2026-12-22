@@ -27,7 +27,9 @@ export interface PolicyStore {
   getActive(orgId: string): Promise<PolicyConfig>;
 }
 export interface LogSink {
-  enqueue(entry: LogEntry): void;
+  /** Resolves once the entry is written, or after a short limit when the database is slow. Never rejects. */
+  save(entry: LogEntry): Promise<void>;
+  /** Waits for writes that are still running (shutdown). */
   flush(): Promise<void>;
 }
 

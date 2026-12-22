@@ -43,11 +43,16 @@ Gotchas:
 
 - **API → Google Cloud Run, region `asia-southeast1` (Singapore)**, chosen by the owner 2026-12-22. Same region as Neon (`aws-ap-southeast-1`), so DB round trips are ~1–2 ms.
 - **Web app (dashboard + Arena) → Vercel.** Database → Neon `production` branch.
-- Cloud Run throttles CPU between requests and scales to zero. Required changes before deploying:
-  1. Don't rely on the 1 s background timer in `stores/logSink.ts`: flush request logs right after each response (keep batching only within a request burst), and keep the SIGTERM flush in `main.ts`.
-  2. Add `apps/api/Dockerfile` (multi-stage: pnpm install + `pnpm --filter @sentinelgate/api build`, run `node dist/main.js` on `PORT` from Cloud Run). The bundle is self-contained, incl. `dist/static` for `/docs`.
-  3. Secrets (`DATABASE_URL`, `AI_API_KEY`) via Secret Manager, not plain env. Run `prisma migrate deploy` in CI before deploying.
-  4. In-memory caches and rate limits are per instance; fine at `max-instances` 1–2, Redis if it scales out.
+- Cloud Run throttles CPU between requests and scales to zero, so **nothing may run after a response or on a timer**:
+  `stores/logSink.ts` writes the request log before responding (max wait 1 s; concurrent requests share a write).
+- `Dockerfile` is in the **repo root** on purpose: the build context must be the whole monorepo, and `gcloud run deploy --source .`
+  only looks there. It builds only `@sentinelgate/api...`; the final image is `dist/` alone. Docker isn't installed on this Mac, so
+  the first real image build happens on Google Cloud Build.
+- `.gcloudignore` / `.dockerignore` keep `.env` out of the upload. Keep them that way.
+- `trustProxy` trusts exactly one hop (Cloud Run). Change it if a load balancer or CDN is ever put in front.
+- Secrets (`DATABASE_URL`, `SENTINELGATE_API_KEY`, `AI_API_KEY`) come from Secret Manager. Deploy steps are in `README.md`.
+- In-memory caches and rate limits are per instance: keep `max-instances` at 1, Redis if it scales out.
+- Vercel will need `DIRECT_URL` set at build time (or a placeholder): `prisma generate` reads it from `prisma.config.ts`.
 - Owner will need: a Google Cloud project with billing enabled (credit card; the free tier covers this project), and the `gcloud` CLI installed and logged in.
 
 ## Environment
@@ -147,7 +152,7 @@ datasets/         attack-patterns.jsonl (63 seed attacks); eval sets come in pha
 - Errors: throw an `AppError` subclass; never build error responses in handlers.
 - New data access goes in `packages/db/src/repositories`, behind a port in `apps/api/src/ports.ts`.
 - Tests: Vitest. Core is unit-tested without I/O; API tests use `app.inject` with fake deps (no DB).
-- Keep the `CLAUDE.md` Progress section current.
+- Keep the `CLAUDE.md` Progress section current, and `README.md` (for newcomers: what it is, setup, usage) when either changes.
 
 ## Progress
 
@@ -202,6 +207,10 @@ datasets/         attack-patterns.jsonl (63 seed attacks); eval sets come in pha
   - Fixed on the way: the Next dev server logged server action arguments, i.e. raw prompts (`logging.serverFunctions: false`);
     Prisma's 2 s wait for a transaction was too short for a cold Neon connection (now 10 s). Layout now stacks on phones.
 
+- **2026-12-22 — API prepared for Cloud Run**: logs written before the response, root `Dockerfile` + ignore files, `trustProxy` one hop
+  (a fake `X-Forwarded-For` could dodge the wrong-key limit). Verified: the bundle runs alone in an empty folder on port 8080, saves
+  logs and exits cleanly on SIGTERM. 153 tests (88 core, 21 api, 44 web). The container image itself hasn't been built yet.
+
 ### Not yet verified
 - Cut-offs on a real dataset (only 20 hand-written prompts so far). Phase 8 tunes them on a train split and reports on held-out.
 - Judge accuracy at scale (only a handful of live calls).
@@ -210,7 +219,8 @@ datasets/         attack-patterns.jsonl (63 seed attacks); eval sets come in pha
 1. Grow `datasets/attack-patterns.jsonl` to 200–500 (check licenses of public sets); re-embed; re-check calibration.
 2. Consider a paid judge (e.g. Claude Haiku 5.5 or Gemini paid tier) once the free tier's timeouts matter; the code needs only env changes for any OpenAI-compatible provider.
 3. Phase 5 extras from the guide, still open: landing page (pitch, tester GIF, links) and public API docs page.
-4. Phase 7 SDK, phase 8 eval + CI, phase 9 deploy.
+4. Phase 9 deploy (owner is starting this now), then phase 8 eval + CI. **Phase 7 SDK is dropped**: the owner doesn't want an
+   npm package (2026-12-22); the README shows a plain `fetch` example instead.
 
 ### Known limits
 - Phones: the Arena fits 375 px; the other dashboard pages (wide tables) haven't been checked there.

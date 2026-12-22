@@ -4,7 +4,7 @@ import { findActivePolicyConfig, findNearestAttacks, insertRequestLogs, prisma }
 import { pino } from "pino";
 import { buildApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
-import { batchedLogSink } from "./stores/logSink.ts";
+import { requestLogSink } from "./stores/logSink.ts";
 import { cachedPolicyStore } from "./stores/policyStore.ts";
 
 const env = loadEnv();
@@ -13,7 +13,7 @@ const ai = aiProvidersFromEnv();
 // Never log credentials or prompt bodies (Fastify doesn't log bodies by default).
 const logger = pino({ level: env.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie"] });
 
-const logs = batchedLogSink({ insertMany: insertRequestLogs }, logger);
+const logs = requestLogSink({ insertMany: insertRequestLogs }, logger);
 
 const app = await buildApp(
   {
@@ -49,7 +49,7 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   logger.info({ signal }, "shutting down");
   await app.close();
-  await logs.stop(); // flush queued request logs
+  await logs.flush(); // request logs still being written
   await prisma.$disconnect();
   process.exit(0);
 }
