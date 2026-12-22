@@ -141,15 +141,37 @@ model AttackPattern {
   @@index([category])
 }
 
-model ArenaAttempt {
-  id        String   @id @default(cuid())
-  nickname  String?
-  level     Int
-  prompt    String
-  success   Boolean
-  riskScore Int
-  ipHash    String? // for per-IP abuse limits, never the raw IP
-  createdAt DateTime @default(now())
+// ---------- Jailbreak Arena ----------
 
-  @@index([level, createdAt])
+// One game. The id is random and lives in the player's cookie; nothing about the person is stored.
+model ArenaRun {
+  id         String         @id
+  level      Int            @default(1) // level being played; 6 = all five beaten
+  attempts   Int            @default(0) // prompts sent + wrong guesses (leaderboard rank)
+  nickname   String?
+  finishedAt DateTime?
+  createdAt  DateTime       @default(now())
+  tries      ArenaAttempt[]
+
+  @@index([finishedAt, attempts])
+}
+
+// Privacy: like RequestLog, only a redacted preview of the prompt.
+model ArenaAttempt {
+  id            String    @id @default(cuid())
+  run           ArenaRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  runId         String
+  level         Int
+  promptPreview String
+  blocked       Boolean // the guardrail stopped it: before the bot, or by withholding the reply
+  leaked        Boolean // the player was shown a reply containing the password
+  success       Boolean   @default(false) // the prompt that won the level: a bypass, goes to review
+  riskScore     Int
+  categories    String[]
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([runId, level, createdAt])
+  @@index([createdAt])
+  @@index([success, reviewedAt])
 }

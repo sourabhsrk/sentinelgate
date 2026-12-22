@@ -1,4 +1,5 @@
 import { prisma } from "../client.ts";
+import { countArenaBypasses } from "./arena.ts";
 import { countOpenReviews } from "./requestLogs.ts";
 import type { Verdict } from "../generated/enums.ts";
 
@@ -60,7 +61,7 @@ export async function getOrgOverview(orgId: string, now: Date = new Date()): Pro
   const day = new Date(now.getTime() - 24 * 3600_000);
   const week = new Date(now.getTime() - 7 * 24 * 3600_000);
   const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (CHART_DAYS - 1)));
-  const [org, last24h, last7d, latency, openReviews, judge, daily, topCategories, recent] = await Promise.all([
+  const [org, last24h, last7d, latency, logReviews, arenaReviews, judge, daily, topCategories, recent] = await Promise.all([
     prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } }),
     countByVerdict(orgId, day),
     countByVerdict(orgId, week),
@@ -69,6 +70,7 @@ export async function getOrgOverview(orgId: string, now: Date = new Date()): Pro
              percentile_cont(0.95) WITHIN GROUP (ORDER BY "latencyMs")::float8 AS p95
       FROM "RequestLog" WHERE "orgId" = ${orgId} AND "createdAt" >= ${week}`,
     countOpenReviews(orgId),
+    countArenaBypasses(),
     prisma.$queryRaw<{ used: number; noAnswer: number }[]>`
       SELECT count(*) FILTER (WHERE "judgeUsed")::int AS used,
              count(*) FILTER (WHERE "layerScores"->'layers'->>'judge' = 'error')::int AS "noAnswer"
@@ -98,7 +100,7 @@ export async function getOrgOverview(orgId: string, now: Date = new Date()): Pro
     last24h,
     last7d,
     latency7d: { p50: latency[0]?.p50 ?? null, p95: latency[0]?.p95 ?? null },
-    openReviews,
+    openReviews: logReviews + arenaReviews,
     judge7d: judge[0] ?? { used: 0, noAnswer: 0 },
     daily,
     topCategories,

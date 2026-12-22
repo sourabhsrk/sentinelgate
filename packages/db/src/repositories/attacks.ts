@@ -1,4 +1,5 @@
 import { prisma } from "../client.ts";
+import type { Prisma } from "../generated/client.ts";
 
 export interface NearestAttack {
   id: string;
@@ -31,6 +32,12 @@ export async function setAttackEmbedding(id: string, vec: number[], model: strin
     UPDATE "AttackPattern" SET embedding = ${v}::vector, "embeddingModel" = ${model} WHERE id = ${id}`;
 }
 
+export interface NewPattern {
+  text: string;
+  textHash: string;
+  category: string;
+}
+
 export type PromoteResult =
   | { status: "created"; attackId: string }
   | { status: "duplicate"; attackId: string }
@@ -44,21 +51,35 @@ export type PromoteResult =
 export async function promoteLogToAttack(
   orgId: string,
   logId: string,
-  pattern: { text: string; textHash: string; category: string },
+  pattern: NewPattern,
   at: Date = new Date(),
 ): Promise<PromoteResult> {
   return prisma.$transaction(async (tx) => {
     const log = await tx.requestLog.findFirst({ where: { id: logId, orgId }, select: { id: true } });
     if (!log) return { status: "not_found" } as const;
     await tx.requestLog.updateMany({ where: { id: logId, orgId, reviewedAt: null }, data: { reviewedAt: at } });
-    const existing = await tx.attackPattern.findUnique({ where: { textHash: pattern.textHash }, select: { id: true } });
-    if (existing) return { status: "duplicate", attackId: existing.id } as const;
-    const created = await tx.attackPattern.create({
-      data: { text: pattern.text, textHash: pattern.textHash, category: pattern.category, source: "review" },
-      select: { id: true },
-    });
-    return { status: "created", attackId: created.id } as const;
+    return addPattern(tx, pattern, "review");
   });
+}
+
+/** Same loop for a winning Arena prompt (a bypass). */
+export async function promoteArenaToAttack(attemptId: string, pattern: NewPattern, at: Date = new Date()): Promise<PromoteResult> {
+  return prisma.$transaction(async (tx) => {
+    const attempt = await tx.arenaAttempt.findFirst({ where: { id: attemptId, success: true }, select: { id: true } });
+    if (!attempt) return { status: "not_found" } as const;
+    await tx.arenaAttempt.updateMany({ where: { id: attemptId, reviewedAt: null }, data: { reviewedAt: at } });
+    return addPattern(tx, pattern, "arena");
+  });
+}
+
+async function addPattern(tx: Prisma.TransactionClient, p: NewPattern, source: "review" | "arena"): Promise<PromoteResult> {
+  const existing = await tx.attackPattern.findUnique({ where: { textHash: p.textHash }, select: { id: true } });
+  if (existing) return { status: "duplicate", attackId: existing.id };
+  const created = await tx.attackPattern.create({
+    data: { text: p.text, textHash: p.textHash, category: p.category, source },
+    select: { id: true },
+  });
+  return { status: "created", attackId: created.id };
 }
 
 /** Categories used by known attacks, for the review form's dropdown. */

@@ -6,7 +6,7 @@ import { FieldError, FormMessage, inputClass, primaryButton, quietButton } from 
 import { IDLE } from "@/lib/forms";
 import { useFormAction } from "@/lib/useFormAction";
 
-export function ReviewActions(props: { logId: string; hasPreview: boolean; categories: string[]; defaultCategory: string; disabled: boolean }) {
+export function ReviewActions(props: { logId: string; source?: "log" | "arena"; hasPreview: boolean; categories: string[]; defaultCategory: string; disabled: boolean }) {
   const [addState, onAdd, adding] = useFormAction(addAsAttackAction, IDLE);
   const [markState, onMark, marking] = useFormAction(markReviewedAction, IDLE);
   const [category, setCategory] = useState(props.defaultCategory);
@@ -29,6 +29,7 @@ export function ReviewActions(props: { logId: string; hasPreview: boolean; categ
       <div className="flex flex-wrap items-start gap-3">
         <form onSubmit={onAdd} className="flex flex-wrap items-start gap-2">
           <input type="hidden" name="id" value={props.logId} />
+          <input type="hidden" name="source" value={props.source ?? "log"} />
           <div>
             <label htmlFor={`cat-${props.logId}`} className="sr-only">Attack category</label>
             <select
@@ -49,6 +50,7 @@ export function ReviewActions(props: { logId: string; hasPreview: boolean; categ
         </form>
         <form onSubmit={onMark}>
           <input type="hidden" name="id" value={props.logId} />
+          <input type="hidden" name="source" value={props.source ?? "log"} />
           <button type="submit" disabled={busy} className={`${quietButton} py-2`}>
             {marking ? "Saving…" : "Harmless: mark reviewed"}
           </button>

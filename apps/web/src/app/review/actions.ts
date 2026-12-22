@@ -3,13 +3,17 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { aiProvidersFromEnv, basicNormalize } from "@sentinelgate/core";
-import { getRequestLog, markLogReviewed, promoteLogToAttack, setAttackEmbedding } from "@sentinelgate/db";
+import {
+  getArenaBypassText, getRequestLog, markArenaReviewed, markLogReviewed, promoteArenaToAttack, promoteLogToAttack, setAttackEmbedding,
+} from "@sentinelgate/db";
 import type { FormState } from "@/lib/forms";
 import { patternTextFromPreview } from "@/lib/logs";
 import { runWrite } from "@/lib/safeAction";
 import { WORKSPACE_ORG_ID } from "@/lib/settings";
 
 const Id = z.string().min(1).max(100);
+/** Where the reviewed prompt came from: API traffic or a winning Arena prompt. */
+const Source = z.enum(["log", "arena"]).catch("log");
 const Category = z.string().regex(/^[a-z][a-z0-9_]{1,39}$/, "Pick a category.");
 
 // No revalidatePath here on purpose: it would re-render the page and remove the card before the user reads the
@@ -19,7 +23,8 @@ export async function markReviewedAction(_prev: FormState, form: FormData): Prom
   return runWrite("mark reviewed", async (): Promise<FormState> => {
     const id = Id.safeParse(form.get("id"));
     if (!id.success) return { status: "error", message: "Unknown request." };
-    const ok = await markLogReviewed(WORKSPACE_ORG_ID, id.data);
+    const arena = Source.parse(form.get("source")) === "arena";
+    const ok = arena ? await markArenaReviewed(id.data) : await markLogReviewed(WORKSPACE_ORG_ID, id.data);
     return ok ? { status: "ok", message: "Marked reviewed." } : { status: "error", message: "Already reviewed or not found." };
   });
 }
@@ -35,14 +40,16 @@ export async function addAsAttackAction(_prev: FormState, form: FormData): Promi
     if (!id.success) return { status: "error", message: "Unknown request." };
     if (!category.success) return { status: "error", fieldErrors: { category: "Pick a category." } };
 
-    const log = await getRequestLog(WORKSPACE_ORG_ID, id.data);
-    if (!log) return { status: "error", message: "Request not found." };
-    const text = patternTextFromPreview(log.promptPreview);
+    const arena = Source.parse(form.get("source")) === "arena";
+    const preview = arena ? await getArenaBypassText(id.data) : (await getRequestLog(WORKSPACE_ORG_ID, id.data))?.promptPreview;
+    if (preview === undefined || (arena && preview === null)) return { status: "error", message: "Request not found." };
+    const text = patternTextFromPreview(preview);
     if (!text) return { status: "error", message: "This request has no usable preview to learn from." };
 
     const normalized = basicNormalize(text);
     const textHash = createHash("sha256").update(normalized).digest("hex");
-    const result = await promoteLogToAttack(WORKSPACE_ORG_ID, id.data, { text, textHash, category: category.data });
+    const pattern = { text, textHash, category: category.data };
+    const result = arena ? await promoteArenaToAttack(id.data, pattern) : await promoteLogToAttack(WORKSPACE_ORG_ID, id.data, pattern);
     if (result.status === "not_found") return { status: "error", message: "Request not found." };
     if (result.status === "duplicate") return { status: "ok", message: "Already a known attack. Marked reviewed." };
 

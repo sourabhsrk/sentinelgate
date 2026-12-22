@@ -17,9 +17,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const orgName = await getOrgName();
   return (
     <html lang="en">
-      <body className="flex min-h-screen font-sans antialiased">
+      <body className="flex min-h-screen flex-col font-sans md:flex-row antialiased">
         <Sidebar orgName={orgName} readOnly={isReadOnly()} />
-        <main className="min-w-0 flex-1 px-8 py-6">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>
       </body>
     </html>
   );

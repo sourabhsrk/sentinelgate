@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   // Native-ish Node packages stay outside the bundle.
   serverExternalPackages: ["pg", "@prisma/adapter-pg", "@prisma/client"],
   poweredByHeader: false,
+  // The dev server prints server action arguments by default. Ours are raw prompts, which are never logged.
+  logging: { serverFunctions: false },
 };
 
 export default nextConfig;

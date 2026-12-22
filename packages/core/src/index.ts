@@ -9,3 +9,4 @@ export { runJudge, shortError, parseJudgeOutput, buildJudgeMessages, labelToScor
 export { createEmbedder, createChatModel, createTextModel, type OpenAICompatibleConfig } from "./providers/openai-compatible.ts";
 export { LruCache } from "./lru.ts";
 export { aiProvidersFromEnv, parseCutoffs, type AiProviders } from "./providers/from-env.ts";
+export { containsSecret } from "./outputGuard.ts";
