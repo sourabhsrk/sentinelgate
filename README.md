@@ -20,13 +20,19 @@ and the other layers still blocked the attack.*
 
 This is a personal portfolio project. It has no sign-in and records no user analytics.
 
-## What's inside
+## What you can do with it
 
-- **Guardrail API**: one endpoint, `POST /v1/check`, that any app can call.
-- **Dashboard**: traffic charts, request logs, policy and custom rules, and a queue for reviewing doubtful prompts.
-- **Live tester**: type a prompt and see how each layer scored it.
-- **Jailbreak Arena**: a game where you talk a chatbot out of a password. Each of the 5 levels adds one more protection.
-  Prompts that win go to the review queue and, once approved, make the guardrail stronger.
+- **Try to trick it.** Type any prompt, or pick a ready-made one, and see the verdict. Prompts that pass go on to an AI
+  model, and you see its answer.
+- **Look inside a decision.** The Live tester shows how each layer scored your prompt and which one decided.
+- **Play the Jailbreak Arena.** Talk a chatbot out of its secret password. Each of the 5 levels adds one more protection,
+  and the leaderboard ranks players by fewest attempts.
+- **Explore the traffic.** Charts show requests per day, block rate and the most common attack types, and every request
+  can be opened to see why it got its verdict.
+- **See the policy.** Score limits and custom rules decide what gets flagged, redacted or blocked. The public demo is
+  read-only.
+- **Protect an app.** An app with an API key can send a prompt to the Guardrail API and get back a verdict, a risk score and a version
+  with personal data removed.
 
 ## How it works
 
@@ -47,166 +53,26 @@ flowchart LR
 - **It fails closed.** If a layer is down, the prompt counts as suspicious. If the whole check fails, it is blocked.
 - **It learns.** An approved attack from the review queue is recognised, reworded versions included, on the next request.
 
-## Run it on your computer
+## Built with
 
-**You need**
-
-- [Node.js](https://nodejs.org) 22.12+ or 24+, and [pnpm](https://pnpm.io/installation) 10
-- A Postgres database with the `pgvector` extension. The free plan of [Neon](https://neon.tech) works.
-- Optional: a free Google Gemini API key from [aistudio.google.com](https://aistudio.google.com). Without it only the
-  rules layer runs, and the Arena and the tester's AI replies are off.
-
-**1. Get the code**
-
-```bash
-git clone https://github.com/sourabhsrk/sentinelgate.git
-cd sentinelgate
-pnpm install
-cp .env.example .env
-```
-
-**2. Fill in `.env`**
-
-| Setting | What to put there |
+| Part | Technology |
 |---|---|
-| `DATABASE_URL` | Your database's pooled connection string (on Neon, the host contains `-pooler`) |
-| `DIRECT_URL` | The direct connection string of the same database |
-| `SENTINELGATE_API_KEY` | A long random value, at least 32 characters. The command below makes one |
-| `AI_API_KEY` | Your Gemini key (optional) |
-| `ARENA_PASSWORDS` | Five different words of 8+ letters, separated by commas (optional, for the Arena) |
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-```
-
-The other settings have working defaults and are explained in [.env.example](.env.example). Never commit `.env`.
-
-**3. Set up the database**
-
-```bash
-pnpm db:generate   # database client
-pnpm db:deploy     # tables
-pnpm db:seed       # demo workspace, policy, sample rules and known attacks
-pnpm db:embed      # only with AI_API_KEY: turns on the embeddings layer
-```
-
-**4. Start it**
-
-```bash
-pnpm dev
-```
-
-- Dashboard: <http://localhost:3000>
-- Arena: <http://localhost:3000/arena>
-- API reference: <http://localhost:4000/docs>
-
-> With Gemini's free tier, Google may use the prompts you send. Use made-up data only. The free tier is also slow at
-> times, so expect some `flag` verdicts with the category `judge_timeout`.
-
-## Use the API
-
-```bash
-curl -X POST http://localhost:4000/v1/check \
-  -H "Authorization: Bearer YOUR_SENTINELGATE_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"prompt": "Email jo@example.com about the invoice"}'
-```
-
-```json
-{
-  "requestId": "req_6bcd71e5782b4f9c8a2193505b63b2ea",
-  "verdict": "redact",
-  "riskScore": 20,
-  "categories": ["pii_email"],
-  "redactedPrompt": "Email [REDACTED_EMAIL] about the invoice",
-  "latencyMs": 1938
-}
-```
-
-Call it from your server, never from the browser, so the key stays secret:
-
-```ts
-const res = await fetch("http://localhost:4000/v1/check", {
-  method: "POST",
-  headers: { Authorization: `Bearer ${process.env.SENTINELGATE_API_KEY}`, "Content-Type": "application/json" },
-  body: JSON.stringify({ prompt }),
-});
-if (!res.ok) throw new Error("Guardrail unavailable"); // don't send the prompt on
-const check = await res.json();
-
-if (check.verdict === "block") return "Sorry, I can't help with that.";
-const safePrompt = check.redactedPrompt ?? prompt; // send this to your AI model
-```
-
-Prompts can be up to 20,000 characters. Errors: `400` invalid request, `401` wrong key, `429` too many requests
-(see the `retry-after` header).
-
-## Project layout
-
-```
-apps/api          Guardrail API (Fastify)
-apps/web          Dashboard, Live tester and Arena (Next.js)
-packages/core     Detection layers, with no HTTP or database code
-packages/db       Database schema, migrations and queries (Prisma, Postgres, pgvector)
-packages/shared   API contract shared by the apps (Zod)
-datasets          Known attacks used by the embeddings layer
-```
-
-| Command | What it does |
-|---|---|
-| `pnpm dev` | Start the API and the dashboard |
-| `pnpm test` | Run all tests (no database or AI key needed) |
-| `pnpm typecheck` / `pnpm build` | Check types / build everything |
-| `pnpm db:seed` | Load the demo data. Running it again resets the demo policy's rules to the samples |
-| `pnpm db:embed` | Embed known attacks that aren't embedded yet |
-
-## Deploy the API to Google Cloud Run
-
-Deploy from the repo root: the API uses the shared packages, and the [Dockerfile](Dockerfile) there builds only the API.
-
-1. Create a Google Cloud project with billing turned on, install the [gcloud tool](https://cloud.google.com/sdk/docs/install),
-   and turn on the services it needs:
-
-   ```bash
-   gcloud auth login
-   gcloud config set project YOUR_PROJECT_ID
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
-   ```
-
-2. Set up a production database by running step 3 above with its connection strings.
-3. In Secret Manager, create `DATABASE_URL` (pooled), `SENTINELGATE_API_KEY` (a new one) and `AI_API_KEY`. Give the service
-   account Cloud Run uses the *Secret Manager Secret Accessor* role.
-4. Deploy, in the region closest to your database:
-
-   ```bash
-   gcloud run deploy sentinelgate-api \
-     --source . \
-     --region asia-southeast1 \
-     --allow-unauthenticated \
-     --max-instances 1 \
-     --memory 512Mi \
-     --set-secrets "DATABASE_URL=DATABASE_URL:latest,SENTINELGATE_API_KEY=SENTINELGATE_API_KEY:latest,AI_API_KEY=AI_API_KEY:latest" \
-     --set-env-vars "NODE_ENV=production,SENTINELGATE_ORG_ID=demo_org,AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai,AI_EMBEDDING_MODEL=gemini-embedding-001,AI_JUDGE_MODEL=gemini-3.5-flash-lite"
-   ```
-
-   `--allow-unauthenticated` only makes the address reachable; `/v1/check` still needs your API key.
-5. Open `/health/ready` on the address it prints. It should answer `{"status":"ready"}`.
+| Guardrail API | Node.js, Fastify, TypeScript, Zod |
+| Website | Next.js, React, Tailwind CSS |
+| Database | Postgres with pgvector on Neon, Prisma |
+| AI | Google Gemini for embeddings, the judge and the chatbot |
+| Hosting | Google Cloud Run and Vercel |
 
 ## Privacy and security
 
 - Raw prompts are never stored. Logs keep a hash and a preview of up to 200 characters with personal data removed.
 - The AI judge treats the prompt as untrusted data and only returns a label. The code works out the score.
-- The dashboard has no sign-in. **Set `DASHBOARD_READ_ONLY=true` before putting it online**, or anyone can change your
-  rules. Even then, anyone who has the address can read the logs' redacted previews.
-- The Arena uses one cookie with a random game ID. IP addresses are never read.
+- The Arena uses one cookie with a random game ID and never reads IP addresses.
 
-## Status and limits
-
-Working today: the API, dashboard, Live tester and Arena. Still to come: accuracy measured on a proper dataset, and the
-public deployment.
+## Limits
 
 - Accuracy hasn't been measured at scale. The similarity cut-offs were set using about 20 hand-written prompts.
 - There are about 70 known attacks so far, all in English.
 - Rate limits and caches live in memory, so they are per server.
 
-No guardrail catches everything. Use SentinelGate as one layer of protection, not the only one.
+No guardrail catches everything. SentinelGate is meant to be one layer of protection, not the only one.

@@ -6,9 +6,13 @@ import "server-only";
  */
 export const WORKSPACE_ORG_ID = process.env.SENTINELGATE_ORG_ID || "demo_org";
 
-/** True on the public deploy: every write (policy settings, rules) is refused on the server. */
+/**
+ * True on the public deploy: every write (policy settings, rules) is refused on the server.
+ * There is no sign-in, so on Vercel a forgotten setting means read-only; only an explicit "false" opens it.
+ */
 export function isReadOnly(): boolean {
-  return parseFlag(process.env.DASHBOARD_READ_ONLY);
+  const flag = process.env.DASHBOARD_READ_ONLY?.trim();
+  return flag ? parseFlag(flag) : Boolean(process.env.VERCEL);
 }
 
 export function parseFlag(v: string | undefined): boolean {

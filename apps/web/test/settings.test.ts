@@ -18,6 +18,13 @@ describe("read-only mode", () => {
     vi.stubEnv("DASHBOARD_READ_ONLY", "");
     expect(() => assertWritable()).not.toThrow();
   });
+  it("is read-only on Vercel unless it's explicitly turned off", () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("DASHBOARD_READ_ONLY", "");
+    expect(isReadOnly()).toBe(true);
+    vi.stubEnv("DASHBOARD_READ_ONLY", "false");
+    expect(isReadOnly()).toBe(false);
+  });
 });
 
 describe("runWrite", async () => {
