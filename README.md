@@ -192,6 +192,26 @@ Deploy from the repo root: the API uses the shared packages, and the [Dockerfile
    `--allow-unauthenticated` only makes the address reachable; `/v1/check` still needs your API key.
 5. Open `/health/ready` on the address it prints. It should answer `{"status":"ready"}`.
 
+## Deploy the website to Vercel
+
+1. In Vercel, import the GitHub repository and set **Root Directory** to `apps/web`. The rest comes from
+   [apps/web/vercel.json](apps/web/vercel.json) (it runs in Singapore; change `regions` to match your database).
+2. Add these environment variables:
+
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL` | The production database's pooled connection string |
+   | `SENTINELGATE_API_URL` | Your Cloud Run address, without a `/` at the end |
+   | `SENTINELGATE_API_KEY` | The same key as on Cloud Run |
+   | `AI_API_KEY` | Your Gemini key |
+   | `AI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+   | `AI_EMBEDDING_MODEL` | `gemini-embedding-001` |
+   | `AI_JUDGE_MODEL` | `gemini-3.5-flash-lite` |
+   | `ARENA_PASSWORDS` | Five words of 8+ letters, separated by commas |
+   | `DASHBOARD_READ_ONLY` | `true` |
+
+3. Deploy, then try the tester on the Overview page: it uses the website, the API, the database and the AI together.
+
 ## Privacy and security
 
 - Raw prompts are never stored. Logs keep a hash and a preview of up to 200 characters with personal data removed.

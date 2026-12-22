@@ -52,7 +52,9 @@ Gotchas:
 - `trustProxy` trusts exactly one hop (Cloud Run). Change it if a load balancer or CDN is ever put in front.
 - Secrets (`DATABASE_URL`, `SENTINELGATE_API_KEY`, `AI_API_KEY`) come from Secret Manager. Deploy steps are in `README.md`.
 - In-memory caches and rate limits are per instance: keep `max-instances` at 1, Redis if it scales out.
-- Vercel will need `DIRECT_URL` set at build time (or a placeholder): `prisma generate` reads it from `prisma.config.ts`.
+- Vercel: root directory `apps/web`, settings in `apps/web/vercel.json` (region `sin1`, own build command instead of Turborepo).
+  The build needs no env vars. `isReadOnly()` defaults to true on Vercel; only an explicit `DASHBOARD_READ_ONLY=false` opens writes.
+- API is live on Cloud Run (service `sentinelgate-git`, deploys on every push to `main`). Owner reported it deployed on 2026-12-22.
 - Owner will need: a Google Cloud project with billing enabled (credit card; the free tier covers this project), and the `gcloud` CLI installed and logged in.
 
 ## Environment
@@ -60,7 +62,9 @@ Gotchas:
 Single `.env` at the repo root (gitignored), template in `.env.example`. Loaded by `apps/api/src/env.ts`,
 `packages/db/prisma.config.ts` and `packages/db/scripts/env.ts`.
 
-- Neon project `falling-bar-81071762` ("SentinelGate"). Local work uses branch **`dev`** (`br-round-star-bisfehjz`). Branch `production` is empty, reserved for phase 9.
+- Neon project `falling-bar-81071762` ("SentinelGate"). Local work uses branch **`dev`** (`br-round-star-bisfehjz`). Branch `production` (`br-dawn-star-bi5s2p8g`) is live data for the
+  deploy: migrated and filled with a copy of dev on 2026-12-22 (owner's request). New migrations must be deployed there too. Don't run
+  `db:seed` on it: it resets the policy's rules.
 - `DATABASE_URL` = pooled (runtime, via `@prisma/adapter-pg`); `DIRECT_URL` = direct (Prisma CLI).
 - **One API key, no key table** (owner's decision 2026-12-22, personal demo project): `SENTINELGATE_API_KEY` in `.env` is the
   only key the API accepts (constant-time compare); the dashboard and Arena send it server-side. `SENTINELGATE_ORG_ID`
@@ -210,6 +214,9 @@ datasets/         attack-patterns.jsonl (63 seed attacks); eval sets come in pha
 - **2026-12-22 — API prepared for Cloud Run**: logs written before the response, root `Dockerfile` + ignore files, `trustProxy` one hop
   (a fake `X-Forwarded-For` could dodge the wrong-key limit). Verified: the bundle runs alone in an empty folder on port 8080, saves
   logs and exits cleanly on SIGTERM. 153 tests (88 core, 21 api, 44 web). The container image itself hasn't been built yet.
+
+- **2026-12-22 — Website prepared for Vercel**: `vercel.json`, read-only by default on Vercel, `prisma generate` no longer needs `DIRECT_URL`.
+  Verified: builds with no env values, no secrets in the browser files, all six pages load in public mode. 154 tests (88 core, 21 api, 45 web).
 
 ### Not yet verified
 - Cut-offs on a real dataset (only 20 hand-written prompts so far). Phase 8 tunes them on a train split and reports on held-out.

@@ -2,7 +2,7 @@
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": [".env"],
   "tasks": {
-    "build": { "dependsOn": ["^build", "^generate"], "outputs": ["dist/**"] },
+    "build": { "dependsOn": ["^build", "^generate"], "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**"] },
     "generate": { "cache": false },
     "typecheck": { "dependsOn": ["^generate", "generate"] },
     "test": { "dependsOn": ["^generate"] },
