@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { getOrgName } from "@/lib/workspace";
 import { isReadOnly } from "@/lib/settings";
 import { Sidebar } from "@/components/Sidebar";
@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   description: "Prompt guardrail dashboard: verdicts, policies and rules.",
   robots: { index: false },
 };
+
+export const viewport: Viewport = { themeColor: "#0a1020", colorScheme: "dark" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const orgName = await getOrgName();

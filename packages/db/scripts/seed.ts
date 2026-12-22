@@ -22,7 +22,7 @@ async function main() {
   const org = await prisma.organization.upsert({
     where: { id: DEMO_ORG_ID },
     update: {},
-    create: { id: DEMO_ORG_ID, name: "Demo Org" },
+    create: { id: DEMO_ORG_ID, name: "SRK org" },
   });
   await prisma.membership.upsert({
     where: { userId_orgId: { userId: user.id, orgId: org.id } },

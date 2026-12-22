@@ -34,6 +34,6 @@ export function FieldError({ state, name }: { state: FormState; name: string }) 
 export const inputClass =
   "block w-full rounded-md border border-hairline bg-bg px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-50";
 export const primaryButton =
-  "rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40";
+  "rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent disabled:cursor-not-allowed disabled:opacity-40";
 export const quietButton =
   "rounded-md border border-hairline px-3 py-1 text-xs whitespace-nowrap hover:border-accent disabled:cursor-not-allowed disabled:opacity-40";
