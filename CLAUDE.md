@@ -59,7 +59,8 @@ pnpm db:embed                             # embed attack patterns that have no v
 - Production: never run `db:seed` (it resets the rules). Migrations aren't applied automatically.
 - Cloud Run: the `Dockerfile` must stay in the repo root. Secrets are in Secret Manager. Keep max instances at 1, because rate limits
   and caches are in memory.
-- Vercel: root directory `apps/web`, settings in `apps/web/vercel.json`. Read-only unless `DASHBOARD_READ_ONLY=false`.
+- Vercel: root directory `apps/web`, settings in `apps/web/vercel.json`. Read-only unless `DASHBOARD_READ_ONLY=false`;
+  the review queue also needs `REVIEW_READ_ONLY=false`, so the policy page can be open while reviews stay view-only.
 - Changing the embedding model means running `pnpm db:embed -- --all` and re-tuning `AI_SIMILARITY_LOW` / `HIGH`.
 - `prisma migrate dev` can hang on Neon: use `--create-only`, then `db:deploy`. If Neon gives `ENOTFOUND`, it's the router's DNS.
 - Adding ordinary-looking prompts as known attacks causes false positives.

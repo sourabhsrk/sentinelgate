@@ -29,7 +29,7 @@ export function Sidebar({ orgName, readOnly }: { orgName: string; readOnly: bool
         ))}
       </nav>
       <div className="mt-auto hidden px-2 text-xs md:block text-ink-muted">
-        {readOnly ? "Read-only demo" : "Local admin mode"}
+        {readOnly ? "Read-only demo" : "Editing is on"}
         <div className="mt-1">No sign-in · no user tracking</div>
       </div>
     </aside>
