@@ -6,11 +6,11 @@ import { FieldError, FormMessage, inputClass, primaryButton, quietButton } from 
 import { IDLE } from "@/lib/forms";
 import { useFormAction } from "@/lib/useFormAction";
 
-export function ReviewActions(props: { logId: string; source?: "log" | "arena"; hasPreview: boolean; categories: string[]; defaultCategory: string; disabled: boolean }) {
+export function ReviewActions(props: { logId: string; source?: "log" | "arena"; hasPreview: boolean; categories: string[]; defaultCategory: string }) {
   const [addState, onAdd, adding] = useFormAction(addAsAttackAction, IDLE);
   const [markState, onMark, marking] = useFormAction(markReviewedAction, IDLE);
   const [category, setCategory] = useState(props.defaultCategory);
-  const busy = adding || marking || props.disabled;
+  const busy = adding || marking;
   const cats = props.categories.includes(category) ? props.categories : [category, ...props.categories];
 
   // Done: replace the buttons with the outcome, so it stays readable (the card isn't removed until the next visit).

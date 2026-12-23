@@ -9,7 +9,7 @@ import {
 import type { FormState } from "@/lib/forms";
 import { patternTextFromPreview } from "@/lib/logs";
 import { runWrite } from "@/lib/safeAction";
-import { WORKSPACE_ORG_ID } from "@/lib/settings";
+import { assertReviewWritable, WORKSPACE_ORG_ID } from "@/lib/settings";
 
 const Id = z.string().min(1).max(100);
 /** Where the reviewed prompt came from: API traffic or a winning Arena prompt. */
@@ -26,7 +26,7 @@ export async function markReviewedAction(_prev: FormState, form: FormData): Prom
     const arena = Source.parse(form.get("source")) === "arena";
     const ok = arena ? await markArenaReviewed(id.data) : await markLogReviewed(WORKSPACE_ORG_ID, id.data);
     return ok ? { status: "ok", message: "Marked reviewed." } : { status: "error", message: "Already reviewed or not found." };
-  });
+  }, assertReviewWritable);
 }
 
 /**
@@ -63,5 +63,5 @@ export async function addAsAttackAction(_prev: FormState, form: FormData): Promi
       console.error("[dashboard] embedding the new attack failed:", e);
       return { status: "ok", message: "Added as an attack, but embedding failed (AI provider busy). Run pnpm db:embed to finish it." };
     }
-  });
+  }, assertReviewWritable);
 }

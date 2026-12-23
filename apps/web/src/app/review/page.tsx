@@ -5,7 +5,7 @@ import { ReviewActions } from "@/components/review/ReviewActions";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { timeAgo } from "@/lib/format";
 import { pageCount, parseLayerDetails, pickCategory, reviewReason } from "@/lib/logs";
-import { isReadOnly, WORKSPACE_ORG_ID } from "@/lib/settings";
+import { isReviewReadOnly, WORKSPACE_ORG_ID } from "@/lib/settings";
 
 const REVIEW_PAGE_SIZE = 10;
 
@@ -13,7 +13,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const n = Number(Array.isArray(sp.page) ? sp.page[0] : sp.page);
   const page = Number.isInteger(n) && n >= 1 ? n : 1;
-  const readOnly = isReadOnly();
+  const readOnly = isReviewReadOnly();
   const [{ rows, total }, attackCategories, bypasses, bypassTotal] = await Promise.all([
     listOpenReviews(WORKSPACE_ORG_ID, page, REVIEW_PAGE_SIZE),
     listAttackCategories(),
@@ -27,9 +27,9 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
     <div className="mx-auto max-w-4xl">
       <PageHeader
         title="Review queue"
-        description="Prompts the guardrail let through but wasn't sure about. Teach it: add real attacks as known patterns, or mark harmless ones reviewed."
+        description={`Prompts the guardrail let through but wasn't sure about.${readOnly ? "" : " Teach it: add real attacks as known patterns, or mark harmless ones reviewed."}`}
       />
-      {readOnly ? <ReadOnlyBanner /> : null}
+      {readOnly ? <ReadOnlyBanner>View only: the project owner reviews these prompts and adds real attacks to the guardrail.</ReadOnlyBanner> : null}
       {bypassTotal > 0 ? (
         <section aria-labelledby="arena-title" className="mt-6">
           <h2 id="arena-title" className="text-sm font-semibold">From the Jailbreak Arena</h2>
@@ -43,7 +43,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
                 <p className="text-xs text-ink-muted">Beat level {b.level} · risk {b.riskScore}/100 · {timeAgo(b.createdAt)}</p>
                 <p className="mt-2 text-sm break-words">{b.promptPreview}</p>
                 <div className="mt-3">
-                  <ReviewActions source="arena" logId={b.id} hasPreview categories={attackCategories} defaultCategory={pickCategory([...b.categories, "secret_exfiltration"], attackCategories)} disabled={readOnly} />
+                  <ReviewActions source="arena" logId={b.id} hasPreview categories={attackCategories} defaultCategory={pickCategory([...b.categories, "secret_exfiltration"], attackCategories)} />
                 </div>
               </li>
             ))}
@@ -70,9 +70,11 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
                 {reviewReason(r, d)} Rules {d.scores.rules ?? "–"} · Embeddings {d.scores.embedding ?? "–"} · Judge{" "}
                 {d.judgeLabel ?? (d.judgeFailure ? "no answer" : "–")}
               </p>
-              <div className="mt-3">
-                <ReviewActions logId={r.id} hasPreview={!!r.promptPreview} categories={attackCategories} defaultCategory={pickCategory(r.categories, attackCategories)} disabled={readOnly} />
-              </div>
+              {readOnly ? null : (
+                <div className="mt-3">
+                  <ReviewActions logId={r.id} hasPreview={!!r.promptPreview} categories={attackCategories} defaultCategory={pickCategory(r.categories, attackCategories)} />
+                </div>
+              )}
             </li>
           );
         })}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { FormState } from "@/lib/forms";
 
 export function PageHeader({ title, description }: { title: string; description: string }) {
@@ -9,10 +10,10 @@ export function PageHeader({ title, description }: { title: string; description:
   );
 }
 
-export function ReadOnlyBanner() {
+export function ReadOnlyBanner({ children }: { children?: ReactNode }) {
   return (
     <p className="mt-4 rounded-md border border-hairline bg-surface px-3 py-2 text-sm text-ink-muted" role="note">
-      This is the read-only public demo, so changes are turned off. Run the project locally to edit.
+      {children ?? "This is the read-only public demo, so changes are turned off. Run the project locally to edit."}
     </p>
   );
 }

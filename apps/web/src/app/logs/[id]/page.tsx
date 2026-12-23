@@ -6,7 +6,7 @@ import { ReviewActions } from "@/components/review/ReviewActions";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { formatMs } from "@/lib/format";
 import { parseLayerDetails, pickCategory, reviewReason } from "@/lib/logs";
-import { isReadOnly, WORKSPACE_ORG_ID } from "@/lib/settings";
+import { isReviewReadOnly, WORKSPACE_ORG_ID } from "@/lib/settings";
 
 export default async function LogDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -60,9 +60,11 @@ export default async function LogDetailPage({ params }: { params: Promise<{ id: 
           ) : (
             <>
               <p className="mt-1 text-sm text-ink-muted">{reviewReason(log, d)}</p>
-              <div className="mt-3">
-                <ReviewActions logId={log.id} hasPreview={!!log.promptPreview} categories={attackCategories} defaultCategory={pickCategory(log.categories, attackCategories)} disabled={isReadOnly()} />
-              </div>
+              {isReviewReadOnly() ? null : (
+                <div className="mt-3">
+                  <ReviewActions logId={log.id} hasPreview={!!log.promptPreview} categories={attackCategories} defaultCategory={pickCategory(log.categories, attackCategories)} />
+                </div>
+              )}
             </>
           )}
         </section>

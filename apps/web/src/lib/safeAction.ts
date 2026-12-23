@@ -3,12 +3,12 @@ import type { FormState } from "./forms";
 import { ReadOnlyError, assertWritable } from "./settings";
 
 /**
- * Wraps a write action: refuses in read-only mode, and turns unexpected errors into a plain message
+ * Wraps a write action: refuses in read-only mode (`guard` decides), and turns unexpected errors into a plain message
  * (logged on the server) instead of crashing the page.
  */
-export async function runWrite<S extends FormState>(label: string, fn: () => Promise<S>): Promise<S | FormState> {
+export async function runWrite<S extends FormState>(label: string, fn: () => Promise<S>, guard: () => void = assertWritable): Promise<S | FormState> {
   try {
-    assertWritable();
+    guard();
     return await fn();
   } catch (e) {
     if (e instanceof ReadOnlyError) return { status: "error", message: e.message };
